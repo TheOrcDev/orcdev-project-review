@@ -92,7 +92,7 @@ export default function Livestreams() {
         {livestreams.map((livestream) => (
           <Button asChild className="w-full" key={livestream.date}>
             <Link
-              className="w-full text-center font-bold md:text-xl"
+              className="w-full text-center font-bold text-xs"
               href={livestream.url}
               rel="noopener noreferrer"
               target="_blank"
