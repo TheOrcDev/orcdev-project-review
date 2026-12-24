@@ -16,7 +16,11 @@ export function SiteHeader() {
           OrcDev Project Review
         </span>
       </Link>
-      <nav aria-label="Main" className="hidden md:block">
+      {/* Next to the logo until there is room beside the claw's cable. */}
+      <nav
+        aria-label="Main"
+        className="mr-auto ml-4 hidden pt-0.5 lg:block min-[84rem]:mr-0"
+      >
         <ul className="flex gap-7 font-semibold text-base">
           <Suspense fallback={<NavLinks links={headerLinks} />}>
             <CurrentNavLinks links={headerLinks} />
