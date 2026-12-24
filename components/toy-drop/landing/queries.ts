@@ -22,8 +22,11 @@ export interface ShownPick {
   repoUrl: string;
 }
 
+const PROTOCOL_RE = /^https?:\/\//i;
+
+/** Addresses are stored as people typed them: with https, http or neither. */
 function repoUrl(url: string): string {
-  return url.startsWith("https://") ? url : `https://${url}`;
+  return `https://${url.replace(PROTOCOL_RE, "")}`;
 }
 
 async function isVotingOpen(episode: number, now: Date): Promise<boolean> {

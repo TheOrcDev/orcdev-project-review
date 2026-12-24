@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import type { Episode, StreamState } from "@/server/episode-queries";
 import { Badge } from "../badge";
 import { Button } from "../button";
+import { prefetchFor } from "../old-pages";
 import { TextLink } from "../text-link";
 import { ClawWindow } from "./claw-window";
 import { countWord } from "./count-word";
@@ -15,6 +16,8 @@ const NEARLY_EMPTY = 5;
 
 export interface HeroProps {
   latestPick?: string;
+  /** The next stream starts within minutes, see getStream(). */
+  nextIsSoon: boolean;
   /** Public picks of the running stream, or of the one that just ended. */
   pickCount: number;
   state: StreamState;
@@ -29,6 +32,7 @@ function MainAction({ children, href }: { children: string; href: string }) {
     <Button asChild className="md:max-lg:px-5 md:max-lg:text-xl" size="lg">
       <Link
         href={href}
+        prefetch={prefetchFor(href)}
         {...(isExternal
           ? { rel: "noopener noreferrer", target: "_blank" }
           : {})}
@@ -84,18 +88,25 @@ function Pitch({
 const CONTENTS =
   "Contents: open source. Small parts included, node_modules not included.";
 
-function Before({ next }: { next: Episode | null }) {
+function Before({
+  next,
+  nextIsSoon,
+}: Pick<HeroProps, "nextIsSoon"> & { next: Episode | null }) {
   return (
     <Pitch
       actions={
         <>
           <MainAction href="/submit-project">Submit your project</MainAction>
-          <TextLink href={CHANNEL_URL}>Follow on YouTube</TextLink>
+          {next?.youtubeUrl ? (
+            <TextLink href={next.youtubeUrl}>Remind me on YouTube</TextLink>
+          ) : (
+            <TextLink href={CHANNEL_URL}>Follow on YouTube</TextLink>
+          )}
         </>
       }
       badge={
         <Badge>
-          <NextStream startsAt={next?.startsAt ?? null} />
+          <NextStream isSoon={nextIsSoon} startsAt={next?.startsAt ?? null} />
         </Badge>
       }
       finePrint={CONTENTS}
@@ -157,10 +168,11 @@ function Live({
 function After({
   episode,
   next,
+  nextIsSoon,
   pickCount,
   votingOpen,
   waiting,
-}: Pick<HeroProps, "pickCount" | "votingOpen" | "waiting"> & {
+}: Pick<HeroProps, "nextIsSoon" | "pickCount" | "votingOpen" | "waiting"> & {
   episode: Episode;
   next: Episode | null;
 }) {
@@ -183,7 +195,9 @@ function After({
         </>
       }
       badge={<Badge>Episode {episode.number} has ended</Badge>}
-      finePrint={<NextStream startsAt={next?.startsAt ?? null} />}
+      finePrint={
+        <NextStream isSoon={nextIsSoon} startsAt={next?.startsAt ?? null} />
+      }
       finePrintOnPhone
       title={
         pickCount > 0
@@ -205,7 +219,9 @@ export function Hero(props: HeroProps) {
 
   return (
     <section className="mx-auto grid w-full max-w-[90rem] items-center gap-5 overflow-x-clip px-5 pt-6 pb-11 md:grid-cols-[minmax(0,41fr)_minmax(0,59fr)] md:gap-9 md:px-12 md:pt-8 md:pb-16">
-      {state.phase === "before" ? <Before next={state.next} /> : null}
+      {state.phase === "before" ? (
+        <Before next={state.next} nextIsSoon={props.nextIsSoon} />
+      ) : null}
       {state.phase === "live" ? (
         <>
           <LiveRefresh />
@@ -220,6 +236,7 @@ export function Hero(props: HeroProps) {
         <After
           episode={state.episode}
           next={state.next}
+          nextIsSoon={props.nextIsSoon}
           pickCount={props.pickCount}
           votingOpen={props.votingOpen}
           waiting={waiting}
