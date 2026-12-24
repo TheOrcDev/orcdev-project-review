@@ -17,7 +17,6 @@ import {
   revalidateTag,
   unstable_cache,
 } from "next/cache";
-import { headers } from "next/headers";
 import { db } from "@/db/drizzle";
 import {
   type InsertProject,
@@ -27,7 +26,7 @@ import {
   reviewedProjects,
   type SelectProject,
 } from "@/db/schema";
-import { auth } from "@/lib/auth";
+import { isAdmin } from "@/lib/admin";
 
 const PROJECTS_TAG = "projects";
 const TRAILING_SLASH_RE = /\/+$/;
@@ -149,6 +148,10 @@ interface RandomProject {
 }
 
 export async function getRandomProject(): Promise<RandomProject> {
+  if (!(await isAdmin())) {
+    throw new Error("Unauthorized");
+  }
+
   try {
     const random10Projects = await db.query.projects.findMany({
       limit: 10,
@@ -190,9 +193,7 @@ export async function getReviewedProjects() {
 }
 
 export async function deleteAllProjectsAndAddToReviewedProjects() {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (session?.user?.email !== process.env.ADMIN_EMAIL) {
+  if (!(await isAdmin())) {
     throw new Error("Unauthorized");
   }
 

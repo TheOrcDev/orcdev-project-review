@@ -1,16 +1,12 @@
-import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BackButton } from "@/components/back-button";
 import { OrcMachineAdminTools } from "@/components/orc-machine-admin-tools";
 import { Button } from "@/components/ui/8bit/button";
-import { auth } from "@/lib/auth";
+import { isAdmin } from "@/lib/admin";
 
 async function AdminTools() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const isAdmin = session?.user?.email === process.env.ADMIN_EMAIL;
-
-  if (!isAdmin) {
+  if (!(await isAdmin())) {
     return <BackButton />;
   }
 
@@ -18,10 +14,7 @@ async function AdminTools() {
 }
 
 async function SleepingNotice() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const isAdmin = session?.user?.email === process.env.ADMIN_EMAIL;
-
-  if (isAdmin) {
+  if (await isAdmin()) {
     return null;
   }
 
