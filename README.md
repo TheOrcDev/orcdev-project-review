@@ -12,7 +12,7 @@ The OrcDev Project Review livestreams are live coding sessions where open source
 - **Interactive Q&A** with the community
 - **Feedback and suggestions** for improvement
 
-All livestreams are recorded and available for viewing. Check out the [Livestreams](https://review.orcdev.com/livestreams) page to watch past reviews.
+All livestreams are recorded and available for viewing. Check out the [Episodes](https://review.orcdev.com/episodes#livestreams) page to watch past reviews.
 
 ## Previous Livestreams
 
@@ -52,7 +52,7 @@ This ensures a fair and unbiased selection process, giving every submitted proje
 
 ## Reviewed Projects
 
-After projects are reviewed on stream, they're archived and organized by batch. You can view all previously reviewed projects on the [Reviewed Projects](https://review.orcdev.com/reviewed-projects) page, where each batch is linked to its corresponding livestream.
+After projects are reviewed on stream, they're archived and organized by batch. You can view all previously reviewed projects on the [Episodes](https://review.orcdev.com/episodes) page, together with the livestream recordings.
 
 ---
 
