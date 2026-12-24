@@ -29,6 +29,13 @@
       "when": 1798146756466,
       "tag": "0003_add-picks-table",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798147319932,
+      "tag": "0004_add-episodes-table",
+      "breakpoints": true
     }
   ]
 }
