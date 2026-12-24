@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/toy-drop/button";
-import { PageHeader } from "@/components/toy-drop/page";
+import { PageHeader, subheadingClass } from "@/components/toy-drop/page";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { ToyBox } from "./toy-box";
 
@@ -44,7 +44,7 @@ export function SubmitSuccess({
           time.
         </p>
         <div className="flex flex-col gap-2">
-          <h2 className="text-[1.75rem] leading-tight">While you wait</h2>
+          <h2 className={subheadingClass}>While you wait</h2>
           <p>
             Talk about your project with OrcDev and other builders on our
             Discord.

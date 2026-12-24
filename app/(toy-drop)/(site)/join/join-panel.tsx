@@ -35,7 +35,14 @@ const FIELD_OF: Partial<Record<JoinHordeReason, "githubRepoUrl" | "word">> = {
 /** The page itself has news: who joined in, or that the word is closed. */
 const REFRESH_AFTER = new Set<JoinHordeReason>(["closed", "person_already_in"]);
 
-function Joined({ name, takeFocus }: { name: string; takeFocus: boolean }) {
+function Joined({
+  name,
+  takeFocus,
+}: {
+  /** Missing for a moment, until the page has caught up. */
+  name: string | null;
+  takeFocus: boolean;
+}) {
   const heading = useRef<HTMLHeadingElement>(null);
 
   // The form is gone, so keyboard and screen reader go on from the news.
@@ -55,8 +62,8 @@ function Joined({ name, takeFocus }: { name: string; takeFocus: boolean }) {
         You are in the Horde pick.
       </h2>
       <p className="[overflow-wrap:anywhere]">
-        <strong>{name}</strong> joined in. It also keeps its normal chance in
-        every other pick. Enjoy the stream!
+        <strong>{name ?? "Your project"}</strong> joined in. It also keeps its
+        normal chance in every other pick. Enjoy the stream!
       </p>
     </Card>
   );
@@ -111,7 +118,7 @@ export function JoinPanel({
     });
   }
 
-  if (projectName) {
+  if (projectName || sent) {
     return <Joined name={projectName} takeFocus={sent} />;
   }
 
@@ -161,13 +168,8 @@ export function JoinPanel({
             ) : null}
           </Notice>
         ) : null}
-        <Button
-          busy={busy || sent}
-          className="w-full sm:w-fit"
-          size="lg"
-          type="submit"
-        >
-          {busy || sent ? "Joining in…" : "Join in"}
+        <Button busy={busy} className="w-full sm:w-fit" size="lg" type="submit">
+          {busy ? "Joining in…" : "Join in"}
         </Button>
       </form>
     </Card>

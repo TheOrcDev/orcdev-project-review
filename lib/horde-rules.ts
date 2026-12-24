@@ -6,6 +6,8 @@ import { z } from "zod";
 export const HORDE_MINUTES = 15;
 export const WORD_MIN = 3;
 export const WORD_MAX = 40;
+/** Longer input is refused before anything looks at it. */
+const INPUT_MAX = 500;
 
 const INVISIBLE = /\p{Default_Ignorable_Code_Point}/gu;
 const SPACES = /\s+/g;
@@ -14,6 +16,7 @@ const WORD_MESSAGE = `Choose a word of ${WORD_MIN} to ${WORD_MAX} characters.`;
 /** Capitals and extra spaces do not matter: people type it from the stream. */
 export const cleanWord = z
   .string()
+  .max(INPUT_MAX, WORD_MESSAGE)
   .transform((text) =>
     text
       .normalize("NFKC")
@@ -27,10 +30,12 @@ export const hordeWord = cleanWord.pipe(
   z.string().min(WORD_MIN, WORD_MESSAGE).max(WORD_MAX, WORD_MESSAGE)
 );
 
-export interface JoinHordeInput {
-  githubRepoUrl: string;
-  word: string;
-}
+export const joinHordeRules = z.object({
+  githubRepoUrl: z.string().max(INPUT_MAX),
+  word: cleanWord,
+});
+
+export type JoinHordeInput = z.input<typeof joinHordeRules>;
 
 export type JoinHordeReason =
   | "account"

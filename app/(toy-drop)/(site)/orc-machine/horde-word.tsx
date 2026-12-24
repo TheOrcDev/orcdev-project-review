@@ -9,39 +9,36 @@ import { Notice } from "@/components/toy-drop/notice";
 import type { HordeActionResult } from "@/lib/horde-rules";
 import { closeHordeWord, openHordeWord, saveHordeWord } from "@/server/horde";
 import { TimeLeft } from "../join/time-left";
+import type { HordeControls } from "./horde-controls";
 import { ShowWord } from "./show-word";
 
 const COUNT_EVERY_MS = 5000;
 
 const NO_ANSWER = "No answer from the server. Try again.";
 
-interface HordeWordProps {
-  entries: number;
-  hasWord: boolean;
-  isDrawn: boolean;
-  isOpen: boolean;
-  secondsLeft: number;
-}
-
 export function HordeWord({
   entries,
   hasWord,
   isDrawn,
   isOpen,
+  isPicking,
   secondsLeft,
-}: HordeWordProps) {
+}: HordeControls & {
+  /** The claw is on its way, so this must not change on stream. */
+  isPicking: boolean;
+}) {
   const router = useRouter();
   const [problem, setProblem] = useState("");
   const [busy, startSaving] = useTransition();
 
   // Keeps the number of makers up to date while they join in.
   useEffect(() => {
-    if (!isOpen) {
+    if (!isOpen || isPicking) {
       return;
     }
     const timer = setInterval(() => router.refresh(), COUNT_EVERY_MS);
     return () => clearInterval(timer);
-  }, [isOpen, router]);
+  }, [isOpen, isPicking, router]);
 
   function run(action: () => Promise<HordeActionResult>, onSaved?: () => void) {
     startSaving(async () => {
@@ -94,14 +91,17 @@ export function HordeWord({
             onSubmit={handleSave}
           >
             <div className="w-full">
-              {/* Dots, but no password field: browsers would offer to save it. */}
+              {/* A password field also keeps screen readers from saying it. */}
               <TextField
                 autoCapitalize="none"
-                autoComplete="off"
-                className="[-webkit-text-security:disc]"
+                autoComplete="new-password"
+                data-1p-ignore
+                data-bwignore
+                data-lpignore="true"
                 label={hasWord ? "New word" : "Word"}
                 name="word"
                 spellCheck={false}
+                type="password"
               />
             </div>
             <Button busy={busy} size="sm" type="submit" variant="secondary">
@@ -120,7 +120,7 @@ export function HordeWord({
       {problem ? <Notice tone="error">{problem}</Notice> : null}
 
       <p className="font-bold">
-        {isDrawn
+        {isDrawn && !isPicking
           ? "This stream already had its Horde pick."
           : `Joined in: ${entries}`}
       </p>

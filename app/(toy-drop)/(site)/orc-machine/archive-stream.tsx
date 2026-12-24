@@ -46,7 +46,7 @@ export function ArchiveStream({
   function archive() {
     if (step === "idle") {
       setMessage(
-        "This makes an episode of the picked projects and empties the box. It cannot be undone."
+        "End the stream first. This makes an episode of the picked projects and empties the box. It cannot be undone."
       );
       setStep("confirm");
       return;
@@ -79,7 +79,7 @@ export function ArchiveStream({
 
   return (
     <section className="flex flex-col items-start gap-3">
-      <h2 className="text-xl">After the stream</h2>
+      <h2 className="text-2xl">After the stream</h2>
       <p role="status">{message}</p>
       <div className="flex flex-wrap gap-4">
         <Button

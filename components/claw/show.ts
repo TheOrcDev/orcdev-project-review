@@ -1,5 +1,8 @@
 /** The order and timing of a pick. Knows nothing about graphics or sound. */
-import type { ClawWinner } from "./types";
+import { type ClawWinner, Refusal } from "./types";
+
+/** The signal ends when the claw stops waiting for this pick. */
+export type AskForWinner = (signal: AbortSignal) => Promise<ClawWinner | null>;
 
 export type Beat =
   | "arrive"
@@ -93,24 +96,24 @@ export class Show {
   beat: Beat | null = null;
   /** The claw is awake, but may not set off before there is a winner. */
   isWaiting: boolean;
+  /** Why the last press gave no pick. Empty when there was no answer at all. */
+  refusal: string;
   seconds: number;
   state: ShowState = "idle";
   winner: ClawWinner | null = null;
 
-  readonly #askForWinner: () => Promise<ClawWinner | null>;
+  readonly #askForWinner: AskForWinner;
   #cut: Cut = [];
   readonly #emit: (event: ShowEvent) => void;
   #index = 0;
   #isSkipping: boolean;
-  #run = 0;
+  #pick = new AbortController();
   #shownAt = 0;
   #time = 0;
 
-  constructor(
-    askForWinner: () => Promise<ClawWinner | null>,
-    emit: (event: ShowEvent) => void
-  ) {
+  constructor(askForWinner: AskForWinner, emit: (event: ShowEvent) => void) {
     this.isWaiting = false;
+    this.refusal = "";
     this.seconds = 0;
     this.#isSkipping = false;
     this.#askForWinner = askForWinner;
@@ -138,12 +141,13 @@ export class Show {
       this.dismiss();
     }
     this.winner = null;
+    this.refusal = "";
     this.#isSkipping = false;
     this.#cut = cut;
-    this.#run += 1;
+    this.#pick = new AbortController();
     this.#setState("running");
     this.#enter(0, 0);
-    this.#ask(this.#run);
+    this.#ask(this.#pick);
     return true;
   }
 
@@ -184,7 +188,7 @@ export class Show {
 
   /** Ignores an answer that is still on its way. */
   stop() {
-    this.#run += 1;
+    this.#pick.abort();
   }
 
   update(delta: number) {
@@ -205,10 +209,10 @@ export class Show {
     }
   }
 
-  async #ask(run: number) {
+  async #ask(pick: AbortController) {
     try {
-      const winner = await withTimeout(this.#askForWinner());
-      if (run !== this.#run) {
+      const winner = await withTimeout(this.#askForWinner(pick.signal));
+      if (pick.signal.aborted) {
         return;
       }
       if (!winner) {
@@ -221,8 +225,10 @@ export class Show {
       if (this.#isSkipping) {
         this.#revealWhenKnown();
       }
-    } catch {
-      if (run === this.#run) {
+    } catch (error) {
+      if (!pick.signal.aborted) {
+        pick.abort();
+        this.refusal = error instanceof Refusal ? error.message : "";
         this.beat = null;
         this.#setState("error");
         this.#emit({ type: "error" });

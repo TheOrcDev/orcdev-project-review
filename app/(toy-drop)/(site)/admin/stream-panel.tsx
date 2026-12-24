@@ -228,7 +228,7 @@ function StreamForm({
 
           <TextField
             error={failure?.fields?.startsAt}
-            hint={`In your time zone, ${Intl.DateTimeFormat().resolvedOptions().timeZone}. Visitors see their own.`}
+            hint="In your own time zone. Visitors see theirs."
             label="Start"
             name="startsAt"
             onChange={(event) =>

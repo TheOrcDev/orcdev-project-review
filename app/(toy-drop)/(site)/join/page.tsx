@@ -3,13 +3,19 @@ import { Suspense } from "react";
 import { Page, PageHeader } from "@/components/toy-drop/page";
 import { Skeleton } from "@/components/toy-drop/skeleton";
 import { TextLink } from "@/components/toy-drop/text-link";
+import { pageMetadata } from "@/config/site-metadata";
 import { JoinArea } from "./join-area";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   description:
     "One pick every stream comes from makers who joined in. Type the word you hear on stream.",
-  title: "The Horde pick | OrcDev Project Review",
-};
+  // The front page's picture, until this page has its own.
+  picture: {
+    alt: "A red claw lifts a painted toy orc out of a box of plain ones",
+    name: "landing",
+  },
+  title: "The Horde pick",
+});
 
 const STEPS = [
   "Submit your project. That already puts it in every normal pick.",

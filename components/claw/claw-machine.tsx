@@ -12,8 +12,9 @@ import {
 import { buttonState } from "./button-state";
 import styles from "./claw-machine.module.css";
 import { FIRST_VIEW, Machine, type MachineSettings } from "./machine";
-import { ResultCard } from "./result-card";
+import { type PutBack, ResultCard } from "./result-card";
 import type { Pace, Room, SoundSet } from "./settings";
+import type { AskForWinner } from "./show";
 import type { ClawToy, ClawWinner } from "./types";
 
 export interface ClawHandle {
@@ -37,12 +38,15 @@ export interface ClawMachineProps {
    * The button was pressed: choose the winner. The claw never chooses. After an
    * error or 8 seconds without an answer the button says RETRY and this is
    * called again, so it must be able to return a pick that was already made.
-   * `null` means that nothing is left.
+   * `null` means that nothing is left. The signal ends when the claw gave up on
+   * this call: its answer will not be shown.
    */
-  onStart: () => Promise<ClawWinner | null>;
+  onStart: AskForWinner;
   pace?: Pace;
   /** Everything in the box. */
   pool: readonly ClawToy[];
+  /** Adds "Put it back" to the card. Close the card once that is saved. */
+  putBack?: PutBack;
   ref?: Ref<ClawHandle>;
   /** Cabinet or open pit. Changing it builds the machine again. */
   room: Room;
@@ -62,6 +66,7 @@ export function ClawMachine({
   onStart,
   pace = "auto",
   pool,
+  putBack,
   ref,
   room,
   seconds,
@@ -101,7 +106,7 @@ export function ClawMachine({
       onChange: setView,
       onDone: (picked) => done(picked),
       onReveal: (picked) => reveal(picked),
-      onStart: () => start(),
+      onStart: (signal) => start(signal),
     });
     machineRef.current = machine;
     return () => {
@@ -114,7 +119,7 @@ export function ClawMachine({
     machineRef.current?.update({ pace, pool, seconds, sounds });
   }, [pace, pool, seconds, sounds]);
 
-  const { isMuted, picture, state, volume, winner } = view;
+  const { isMuted, picture, refusal, state, volume, winner } = view;
   useEffect(() => {
     if (!winner) {
       return;
@@ -131,18 +136,26 @@ export function ClawMachine({
 
   const { label, mode, word } = buttonState(state, pool.length);
   const isLoading = picture === "loading";
-  const isOff = mode === "busy" || mode === "empty";
+  // A pick that is being put back must not take the next one with it.
+  const isUndoing = putBack?.isBusy === true;
+  const isOff = mode === "busy" || mode === "empty" || isUndoing;
   let message = "";
   if (isLoading) {
     message = "The claw is waking up…";
   } else if (state === "error") {
-    message = "No answer. Press again: it cannot pick twice.";
+    message = refusal || "No answer. Press again: it cannot pick twice.";
   } else if (mode === "empty" && state === "idle") {
     message = "The box is empty. The claw waits for the first project.";
   }
   const announcement = winner
     ? `Picked: ${winner.name}. ${winner.description}`
     : message || (state === "running" ? label : "");
+
+  function press() {
+    if (!isUndoing) {
+      machineRef.current?.press();
+    }
+  }
 
   function skip() {
     buttonRef.current?.focus({ preventScroll: true });
@@ -195,7 +208,7 @@ export function ClawMachine({
           data-mode={mode}
           disabled={isLoading}
           onBlur={() => machineRef.current?.hover(false)}
-          onClick={() => machineRef.current?.press()}
+          onClick={press}
           onKeyDown={onButtonKey}
           onKeyUp={onButtonKey}
           onPointerDown={() => machineRef.current?.buttonDown()}
@@ -265,7 +278,8 @@ export function ClawMachine({
             hasNext={pool.length > 0}
             key={winner.id}
             onClose={() => machineRef.current?.dismiss()}
-            onNext={() => machineRef.current?.press()}
+            onNext={press}
+            putBack={putBack}
             winner={winner}
           />
         ) : null}

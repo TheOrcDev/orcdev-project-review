@@ -14,7 +14,7 @@ export default function ToyDropError({ reset }: { reset: () => void }) {
       <div className="flex flex-wrap gap-4">
         <Button onClick={reset}>Try again</Button>
         <Button asChild variant="secondary">
-          <Link href="/">Front page</Link>
+          <Link href="/">Go to the front page</Link>
         </Button>
       </div>
     </Page>
