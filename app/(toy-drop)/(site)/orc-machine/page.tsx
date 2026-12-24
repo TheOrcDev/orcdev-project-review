@@ -18,10 +18,6 @@ function Sleeping() {
         intro="It wakes up on stream. Then the claw takes one project out of the box, and that one gets reviewed."
         title="The Orc Machine is sleeping"
       >
-        <p className="max-w-[44ch]">
-          OrcDev also picks one project from the Discord community each stream,
-          so joining gives you an extra chance.
-        </p>
         <div className="mt-2 flex flex-wrap gap-4">
           <Button asChild>
             <Link href="/submit-project">Submit a project</Link>
