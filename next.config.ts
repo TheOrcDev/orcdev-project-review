@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   },
   // Both pages became /episodes. Temporary, so browsers do not remember it
   // if the old pages ever come back.
+  // The claw pictures are about a third of the size in AVIF.
+  images: { formats: ["image/avif", "image/webp"] },
   redirects: () => [
     {
       destination: "/episodes",
