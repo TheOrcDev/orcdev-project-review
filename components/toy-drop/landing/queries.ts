@@ -1,12 +1,18 @@
 import "server-only";
-import { asc, count, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, lte } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/db/drizzle";
-import { records, reviewedProjects } from "@/db/schema";
+import { records, reviewedProjects, votingRounds } from "@/db/schema";
+import {
+  EPISODES_TAG,
+  getEpisodes,
+  toStreamState,
+} from "@/server/episode-queries";
 import { countPublicPool, getLatestPicks } from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
 const PACKS = 4;
+const MAX_PICKS_PER_STREAM = 50;
 
 export interface ShownPick {
   description: string;
@@ -20,36 +26,66 @@ function repoUrl(url: string): string {
   return url.startsWith("https://") ? url : `https://${url}`;
 }
 
+async function isVotingOpen(episode: number, now: Date): Promise<boolean> {
+  const rounds = await db
+    .select({ id: votingRounds.id })
+    .from(votingRounds)
+    .where(
+      and(
+        eq(votingRounds.batch, episode),
+        lte(votingRounds.opensAt, now),
+        gte(votingRounds.closesAt, now)
+      )
+    )
+    .limit(1);
+  return rounds.length > 0;
+}
+
 /**
- * The queue and the newest picks. Both queries keep a pick back until about 30
- * seconds after its reveal, so the page never tells viewers before the stream.
+ * Everything that changes around a stream. Shared by all visitors for 10
+ * seconds, and refreshed at once by Go live, End stream, undo and archive.
+ *
+ * The queue and the picks keep a pick back until about 30 seconds after its
+ * reveal, so the page never tells viewers before the stream does.
  */
-export async function getQueue() {
+export async function getStream() {
   "use cache";
-  cacheTag(PROJECTS_TAG);
+  cacheTag(PROJECTS_TAG, EPISODES_TAG);
   cacheLife({ expire: 300, revalidate: 10, stale: 30 });
 
-  const [waiting, picks] = await Promise.all([
+  const now = new Date();
+  const [waiting, picks, episodes] = await Promise.all([
     countPublicPool(),
-    getLatestPicks(PACKS),
+    getLatestPicks(MAX_PICKS_PER_STREAM),
+    getEpisodes(),
   ]);
+  const state = toStreamState(episodes, now.getTime());
+  const label =
+    state.phase === "after"
+      ? `Episode ${state.episode.number}`
+      : "Picked this stream";
 
   return {
-    picks: picks.map(
+    pickCount: picks.length,
+    picks: picks.slice(0, PACKS).map(
       ({ id, project }): ShownPick => ({
         description: project.description,
         id,
-        label: "Picked this stream",
+        label,
         name: project.name,
         repoUrl: repoUrl(project.githubRepoUrl),
       })
     ),
+    state,
+    votingOpen:
+      state.phase === "after" &&
+      (await isVotingOpen(state.episode.number, now)),
     waiting,
   };
 }
 
 /** Past episodes, newest first, with some picks from the latest one. */
-export async function getEpisodes() {
+export async function getShelf() {
   "use cache";
   cacheTag(PROJECTS_TAG);
   cacheLife("hours");
