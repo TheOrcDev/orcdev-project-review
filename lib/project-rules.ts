@@ -6,18 +6,19 @@ export const NAME_MIN = 3;
 export const NAME_MAX = 50;
 export const DESCRIPTION_MAX = 1000;
 
-// Control characters and marks that change the reading direction of a page.
-const HIDDEN_CHARACTERS = /[\p{Cc}\u202A-\u202E\u2066-\u2069]/gu;
-const HIDDEN_EXCEPT_LINE_BREAKS =
-  /[^\P{Cc}\r\n]|[\u202A-\u202E\u2066-\u2069]/gu;
+// Joiners are invisible too, but emoji and some scripts need them.
+const JOINERS = /\u200C|\u200D|\uFE0E|\uFE0F/g;
+/** Characters that show nothing or change the reading direction of a page. */
+const INVISIBLE =
+  /(?![\r\n\t]|\u200C|\u200D|\uFE0E|\uFE0F)[\p{Cc}\p{Default_Ignorable_Code_Point}\u2800]/gu;
+const SPACES = /\s+/g;
 const REPO =
   /^(?:https?:\/\/)?(?:www\.)?github\.com\/([a-z\d](?:-?[a-z\d]){0,38})\/([\w.-]{1,100})(?:[/?#].*)?$/i;
 const GIT_SUFFIX = /\.git$/;
 const DOTS_ONLY = /^\.*$/;
-const X_PREFIX =
-  /^(?:https?:\/\/)?(?:(?:www\.|mobile\.)?(?:x|twitter)\.com\/)?@?/i;
-const X_SUFFIX = /[/?#].*$/;
-const X_HANDLE = /^\w{1,15}$/;
+const X_HANDLE = /^@?(\w{1,15})$/;
+const X_LINK =
+  /^(?:https?:\/\/)?(?:(?:www|mobile|m)\.)?(?:x|twitter)\.com\/@?(\w{1,15})(?:[/?#].*)?$/i;
 
 /** `https://github.com/owner/repo` in lower case, or null. */
 export function parseRepoUrl(input: string): string | null {
@@ -31,7 +32,7 @@ export function parseRepoUrl(input: string): string | null {
 export const projectRules = z.object({
   description: z
     .string()
-    .transform((text) => text.replace(HIDDEN_EXCEPT_LINE_BREAKS, "").trim())
+    .transform((text) => text.replace(INVISIBLE, "").trim())
     .pipe(
       z
         .string()
@@ -55,17 +56,26 @@ export const projectRules = z.object({
   }),
   name: z
     .string()
-    .transform((text) => text.replace(HIDDEN_CHARACTERS, "").trim())
+    .transform((text) =>
+      text.replace(INVISIBLE, "").replace(SPACES, " ").trim()
+    )
     .pipe(
       z
         .string()
-        .min(NAME_MIN, `Project name must be at least ${NAME_MIN} characters.`)
+        .refine(
+          (text) => text.replace(JOINERS, "").trim().length >= NAME_MIN,
+          `Project name must be at least ${NAME_MIN} characters.`
+        )
         .max(NAME_MAX, `Project name can be at most ${NAME_MAX} characters.`)
     ),
   /** Empty means no handle. */
   xHandle: z.string().transform((input, context) => {
-    const handle = input.trim().replace(X_PREFIX, "").replace(X_SUFFIX, "");
-    if (handle && !X_HANDLE.test(handle)) {
+    const text = input.trim();
+    if (!text) {
+      return null;
+    }
+    const [, handle] = X_HANDLE.exec(text) ?? X_LINK.exec(text) ?? [];
+    if (!handle) {
       context.addIssue({
         code: "custom",
         message:
@@ -73,7 +83,7 @@ export const projectRules = z.object({
       });
       return z.NEVER;
     }
-    return handle || null;
+    return handle;
   }),
 });
 
