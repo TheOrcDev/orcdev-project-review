@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 import { prefetchFor } from "./old-pages";
 
-const EXTERNAL_RE = /^https?:/;
+const EXTERNAL_RE = /^https?:/i;
 
 /** Underlined link. Other sites open in a new tab. */
 export function TextLink({

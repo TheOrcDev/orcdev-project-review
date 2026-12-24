@@ -2,25 +2,6 @@
   position: relative;
 }
 
-.window {
-  position: relative;
-  aspect-ratio: 1.32;
-  overflow: hidden;
-  background: radial-gradient(90% 80% at 50% 20%, #fff, #d8ecf8);
-  border-radius: 2.75rem 2.75rem 7.5rem;
-}
-
-/* The white rim lies over the toys, like the edge of a die-cut card. */
-.window::after {
-  position: absolute;
-  inset: 0;
-  content: "";
-  border-radius: inherit;
-  box-shadow:
-    inset 0 0 0 5px #fff,
-    inset 0 14px 34px #35607a66;
-}
-
 .pile {
   position: absolute;
   bottom: -2%;

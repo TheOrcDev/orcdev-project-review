@@ -9,13 +9,25 @@ import { type CreateRoundState, createVotingRound } from "./actions";
 
 const INITIAL_CREATE_ROUND_STATE: CreateRoundState = {};
 
-export function CreateRoundForm() {
+export interface RoundSuggestion {
+  batch: string;
+  livestreamUrl: string;
+  title: string;
+}
+
+export function CreateRoundForm({
+  suggestion,
+}: {
+  /** The last episode, while it has no voting round yet. */
+  suggestion?: RoundSuggestion;
+}) {
   const [state, formAction, isPending] = useActionState(
     createVotingRound,
     INITIAL_CREATE_ROUND_STATE
   );
   // React empties the form after every submit, back to these default values.
-  const { fieldErrors, values } = state;
+  const { fieldErrors } = state;
+  const values = state.values ?? suggestion;
 
   return (
     <Card>
@@ -32,7 +44,7 @@ export function CreateRoundForm() {
           defaultValue={values?.batch ?? ""}
           error={fieldErrors?.batch}
           id="batch"
-          label="Batch number (episode)"
+          label="Episode number (batch)"
           min={1}
           name="batch"
           placeholder="18"
@@ -45,20 +57,20 @@ export function CreateRoundForm() {
           id="title"
           label="Title"
           name="title"
-          placeholder="Episode 18, March 3, 2026"
+          placeholder="Episode 18, 3 March 2026"
           required
         />
         <TextField
           defaultValue={values?.livestreamUrl ?? ""}
           error={fieldErrors?.livestreamUrl}
           id="livestreamUrl"
-          label="Livestream URL (optional)"
+          label="Stream link (optional)"
           name="livestreamUrl"
           placeholder="https://youtube.com/live/..."
           type="url"
         />
         <TextField
-          defaultValue={values?.durationDays ?? "7"}
+          defaultValue={state.values?.durationDays ?? "7"}
           error={fieldErrors?.durationDays}
           id="durationDays"
           label="Voting duration (days)"

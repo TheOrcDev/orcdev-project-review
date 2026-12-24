@@ -4,6 +4,13 @@ import { type Tone, toneClass } from "./tones";
 
 const containerClass = "mx-auto w-full max-w-[90rem] px-5 md:px-12";
 
+/** Headings of the big parts of a page. */
+export const sectionHeadingClass =
+  "text-[clamp(2.125rem,4.3vw,4rem)] leading-none";
+
+/** Headings of smaller parts, below a page title or a section heading. */
+export const subheadingClass = "text-[2rem] leading-tight";
+
 const widthClass = {
   narrow: "max-w-[44rem]",
   wide: "",

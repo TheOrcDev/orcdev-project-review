@@ -1,11 +1,16 @@
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { db } from "@/db/drizzle";
 import { accounts, votes, votingRounds } from "@/db/schema";
 import { auth } from "@/lib/auth";
 
 const ADMIN_GITHUB_ID = "7549148"; // TheOrcDev
+const announceBody = z.object({
+  projectId: z.uuid().optional(),
+  roundId: z.uuid(),
+});
 
 export async function POST(req: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -29,7 +34,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
-  const { roundId } = await req.json();
+  const body = announceBody.safeParse(await req.json().catch(() => null));
+  if (!body.success) {
+    return NextResponse.json({ error: "roundId is required" }, { status: 400 });
+  }
+  const { projectId, roundId } = body.data;
 
   // Get the round
   const [round] = await db
@@ -56,36 +65,41 @@ export async function POST(req: Request) {
     );
   }
 
-  // Count votes per project
-  const allVotes = await db
-    .select()
+  const counts = await db
+    .select({ projectId: votes.projectId, total: count() })
     .from(votes)
-    .where(eq(votes.roundId, roundId));
+    .where(eq(votes.roundId, roundId))
+    .groupBy(votes.projectId);
+  const maxVotes = Math.max(0, ...counts.map(({ total }) => total));
+  const leaders = counts
+    .filter(({ total }) => total === maxVotes)
+    .map((row) => row.projectId);
 
-  const voteCounts = new Map<string, number>();
-  for (const vote of allVotes) {
-    voteCounts.set(vote.projectId, (voteCounts.get(vote.projectId) ?? 0) + 1);
-  }
-
-  // Find the winner (most votes)
-  let winnerId = "";
-  let maxVotes = 0;
-  for (const [projectId, count] of voteCounts) {
-    if (count > maxVotes) {
-      maxVotes = count;
-      winnerId = projectId;
-    }
-  }
-
-  if (!winnerId) {
+  if (leaders.length === 0) {
     return NextResponse.json({ error: "No votes cast" }, { status: 400 });
   }
 
-  // Update round with winner
-  await db
+  const winnerId = leaders.length === 1 ? leaders[0] : projectId;
+  if (!(winnerId && leaders.includes(winnerId))) {
+    return NextResponse.json(
+      { error: "It is a tie. Choose the winner.", tied: leaders },
+      { status: 409 }
+    );
+  }
+
+  // Once announced, a winner never changes, also not with two presses at once.
+  const announced = await db
     .update(votingRounds)
     .set({ winnerId })
-    .where(eq(votingRounds.id, roundId));
+    .where(and(eq(votingRounds.id, roundId), isNull(votingRounds.winnerId)))
+    .returning({ id: votingRounds.id });
+
+  if (announced.length === 0) {
+    return NextResponse.json(
+      { error: "Winner already announced" },
+      { status: 400 }
+    );
+  }
 
   return NextResponse.json({ votes: maxVotes, winnerId });
 }
