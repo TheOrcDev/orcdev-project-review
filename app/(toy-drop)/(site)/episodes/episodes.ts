@@ -24,7 +24,10 @@ const SEPARATORS_RE = /[\s_-]+/g;
 
 /** Keeps the order the episodes come in, and sorts each one's projects by name. */
 export function groupByEpisode(
-  projects: SelectReviewedProject[],
+  projects: Pick<
+    SelectReviewedProject,
+    "batch" | "githubRepoUrl" | "id" | "name"
+  >[],
   streams: StreamEpisode[]
 ): Episode[] {
   const episodes = new Map<number, EpisodeProject[]>();
