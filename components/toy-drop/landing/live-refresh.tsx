@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-const REFRESH_MS = 20_000;
+const REFRESH_MS = 10_000;
 
 /** During a stream, keeps an open page up to date while someone looks at it. */
 export function LiveRefresh() {
