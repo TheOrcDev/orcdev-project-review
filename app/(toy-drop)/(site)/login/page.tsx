@@ -22,7 +22,7 @@ export default function LoginPage() {
       </div>
       <Card className="hidden md:block" tone="sky">
         <div className="toy-blister">
-          <OrcPicture orc={1} />
+          <OrcPicture loading="eager" orc={1} />
         </div>
       </Card>
     </Page>
