@@ -58,6 +58,7 @@ function Picture({ className, name, sizes, tall, ...size }: PictureProps) {
     <picture>
       {tall ? (
         <source
+          height={tall.height}
           media="(max-width: 767px)"
           sizes={shared.sizes}
           srcSet={
@@ -67,6 +68,7 @@ function Picture({ className, name, sizes, tall, ...size }: PictureProps) {
               src: `/toy-drop/${name}-tall.webp`,
             }).props.srcSet
           }
+          width={tall.width}
         />
       ) : null}
       <img
@@ -90,10 +92,10 @@ export function ClawWindow({ waiting }: { waiting: number }) {
   const isPile = toys === "pile";
 
   return (
-    <div className="relative mt-24 aspect-[.86] md:mt-16 md:aspect-[1.32]">
+    <div className="relative mt-[max(6rem,25%)] aspect-[.86] md:mt-16 md:aspect-[1.32]">
       <div className="absolute inset-0 rounded-[1.875rem_1.875rem_4.375rem] bg-[radial-gradient(90%_80%_at_50%_20%,#fff,#d8ecf8)] shadow-[inset_0_0_0_5px_#fff,inset_0_14px_34px_#35607a66,0_2px_0_#fff8] md:rounded-[2.75rem_2.75rem_7.5rem]" />
-      {/* Reaches up behind the header for the cable. Skipped when off screen. */}
-      <div className="pointer-events-none absolute inset-x-0 -top-[110px] bottom-0 overflow-hidden rounded-[0_0_4.375rem_1.875rem] [content-visibility:auto] md:-top-[600px] md:rounded-[0_0_7.5rem_2.75rem]">
+      {/* Reaches up for the cable, on a phone as far as the margin. Skipped when off screen. */}
+      <div className="pointer-events-none absolute inset-x-0 -top-[max(110px,24%)] bottom-0 overflow-hidden rounded-[0_0_4.375rem_1.875rem] [content-visibility:auto] md:-top-[600px] md:rounded-[0_0_7.5rem_2.75rem]">
         <div
           className={cn(
             "absolute bottom-0 md:left-[-6%] md:mb-[-1%] md:aspect-[8/5] md:w-[112%]",
