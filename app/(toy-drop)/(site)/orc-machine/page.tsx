@@ -46,10 +46,7 @@ async function Machine() {
     return <Sleeping />;
   }
 
-  const [firstPool, horde] = await Promise.all([
-    getPool(),
-    getHordeControls(),
-  ]);
+  const [firstPool, horde] = await Promise.all([getPool(), getHordeControls()]);
   return <OrcMachine firstPool={firstPool} horde={horde} />;
 }
 
