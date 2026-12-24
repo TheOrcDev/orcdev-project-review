@@ -1,16 +1,16 @@
 export type Tone =
   "blue" | "box" | "coral" | "ink" | "leaf" | "sky" | "studio" | "white";
 
-/** Background and text together, so text always keeps enough contrast. */
+/** Background, text and focus ring together, so all keep enough contrast. */
 export const toneClass: Record<Tone, string> = {
-  blue: "bg-sky text-ink",
-  box: "bg-box text-ink",
-  coral: "bg-coral text-ink",
-  ink: "bg-ink text-white",
-  leaf: "bg-leaf-light text-ink",
-  sky: "bg-sky-light text-ink",
-  studio: "bg-studio text-ink",
-  white: "bg-white text-ink",
+  blue: "bg-sky text-ink [--focus:var(--color-ink)]",
+  box: "bg-box text-ink [--focus:var(--color-ink)]",
+  coral: "bg-coral text-ink [--focus:var(--color-ink)]",
+  ink: "bg-ink text-white [--focus:var(--color-box)]",
+  leaf: "bg-leaf-light text-ink [--focus:var(--color-ink)]",
+  sky: "bg-sky-light text-ink [--focus:var(--color-ink)]",
+  studio: "bg-studio text-ink [--focus:var(--color-ink)]",
+  white: "bg-white text-ink [--focus:var(--color-ink)]",
 };
 
 const PACK_TONES = ["box", "sky", "coral", "leaf"] as const;
