@@ -66,7 +66,12 @@ export function ClawWindow({ waiting }: { waiting: number }) {
           )}
         >
           {isPile ? (
-            <source media="(max-width: 767px)" srcSet={tall.srcSet} />
+            <source
+              height={tall.height}
+              media="(max-width: 767px)"
+              srcSet={tall.srcSet}
+              width={tall.width}
+            />
           ) : null}
           <img
             {...wide}
