@@ -41,7 +41,7 @@ export default function StatsPage() {
       </PageHeader>
 
       <Card className="text-center" tone="sky">
-        <p className="font-display text-3xl">In the queue so far</p>
+        <p className="font-display text-3xl">In the queue</p>
         <div className="toy-blister mt-6 grid min-h-72 place-items-center px-4 py-10 md:min-h-96">
           <p className="font-display text-[clamp(7rem,17vw,16rem)] leading-none">
             <Suspense fallback="0">

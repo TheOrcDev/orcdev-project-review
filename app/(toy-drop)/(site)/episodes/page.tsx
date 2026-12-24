@@ -2,7 +2,11 @@ import { Play } from "lucide-react";
 import { connection } from "next/server";
 import { type ReactNode, Suspense } from "react";
 import { Notice } from "@/components/toy-drop/notice";
-import { PageHeader, Section } from "@/components/toy-drop/page";
+import {
+  PageHeader,
+  Section,
+  sectionHeadingClass,
+} from "@/components/toy-drop/page";
 import { Skeleton } from "@/components/toy-drop/skeleton";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { livestreams } from "@/config/livestreams";
@@ -59,8 +63,8 @@ export default function EpisodesPage() {
         </ReviewedProjects>
       </Suspense>
 
-      <Section aria-labelledby="livestreams" tone="sky">
-        <h2 className={`${headingClass} scroll-mt-6`} id="livestreams">
+      <Section aria-labelledby="livestreams" tone="blue">
+        <h2 className={`${sectionHeadingClass} scroll-mt-6`} id="livestreams">
           Livestreams
         </h2>
         <p className="mt-3 text-xl">Every recording, newest first.</p>
@@ -72,8 +76,6 @@ export default function EpisodesPage() {
   );
 }
 
-const headingClass = "text-[clamp(2.125rem,4.3vw,3.5rem)] leading-none";
-
 function ReviewedProjects({ children }: { children: ReactNode }) {
   return (
     <Section
@@ -81,7 +83,7 @@ function ReviewedProjects({ children }: { children: ReactNode }) {
       className="pt-8 md:pt-16"
       tone="white"
     >
-      <h2 className={headingClass} id="reviewed-projects">
+      <h2 className={sectionHeadingClass} id="reviewed-projects">
         Reviewed projects
       </h2>
       {children}

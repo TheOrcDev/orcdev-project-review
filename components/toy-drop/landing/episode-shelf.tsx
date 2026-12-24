@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { Section } from "../page";
+import { Section, sectionHeadingClass } from "../page";
 import { TextLink } from "../text-link";
 
 const SHELF_SIZE = 25;
@@ -31,10 +31,7 @@ export function EpisodeShelf({
   return (
     <Section aria-labelledby="episodes" className="pb-4 md:pb-6">
       <div className="mb-9 flex flex-wrap items-end justify-between gap-x-14 gap-y-4">
-        <h2
-          className="text-[clamp(2.125rem,4.3vw,4rem)] leading-none"
-          id="episodes"
-        >
+        <h2 className={sectionHeadingClass} id="episodes">
           {episodes.length === 1
             ? "1 episode on the shelf"
             : `${episodes.length} episodes on the shelf`}

@@ -100,7 +100,7 @@ function Before({
           {next?.youtubeUrl ? (
             <TextLink href={next.youtubeUrl}>Remind me on YouTube</TextLink>
           ) : (
-            <TextLink href={CHANNEL_URL}>Follow on YouTube</TextLink>
+            <TextLink href={CHANNEL_URL}>Subscribe on YouTube</TextLink>
           )}
         </>
       }
@@ -144,12 +144,7 @@ function Live({
           ))}
         </>
       }
-      badge={
-        <Badge tone="live">
-          <span aria-hidden className="size-2.5 rounded-full bg-white" />
-          Live now, episode {episode.number}
-        </Badge>
-      }
+      badge={<Badge tone="live">Live now, episode {episode.number}</Badge>}
       finePrint={CONTENTS}
       title="The claw is awake."
     >

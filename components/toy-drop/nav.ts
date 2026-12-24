@@ -12,7 +12,7 @@ export const headerLinks: NavLink[] = [
 
 /** Every page the old menu had, so nothing becomes unreachable. */
 export const footerLinks: NavLink[] = [
-  { href: "/submit-project", label: "Submit a project" },
+  { href: "/submit-project", label: "Submit your project" },
   { href: "/episodes", label: "Episodes" },
   { href: "/episodes#livestreams", label: "Livestreams" },
   { href: "/orc-machine", label: "The Orc Machine" },
