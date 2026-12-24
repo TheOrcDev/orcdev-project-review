@@ -18,6 +18,7 @@ import {
 } from "@/lib/project-rules";
 import { reserveSubmission } from "@/lib/submission-limit";
 import { countPublicPool } from "@/server/pick-queries";
+import { isRepo } from "@/server/project-queries";
 
 const PROJECTS_TAG = "projects";
 /** The record from before it was stored. */
@@ -50,15 +51,6 @@ async function saveProject({
   name,
   xHandle,
 }: z.output<typeof projectRules>): Promise<CreateProjectResult> {
-  // Older rows can have another spelling or a longer path, like /tree/main.
-  const sameRepo = sql`regexp_replace(
-    substring(
-      lower(trim(${projects.githubRepoUrl}))
-      from '^(?:https?://)?(?:www[.])?(github[.]com/[^/?#]+/[^/?#]+)'
-    ),
-    '[.]git$', ''
-  ) = ${githubRepoUrl.replace("https://", "")}`;
-
   try {
     // One transaction. Submissions wait for each other, so each one sees all
     // earlier ones: no duplicates, and the record cannot miss any.
@@ -69,7 +61,7 @@ async function saveProject({
           SELECT
             EXISTS (
               SELECT 1 FROM ${projects}
-              WHERE ${sameRepo}
+              WHERE ${isRepo(githubRepoUrl)}
                 OR (
                   lower(${projects.name}) = lower(${name})
                   AND ${projects.resetDate} IS NULL
