@@ -2,27 +2,30 @@
 
 import { useSyncExternalStore } from "react";
 
+/** OrcDev's time zone, for the server and the first paint. */
+export const HOME_TIME_ZONE = "Europe/Berlin";
+
 const noChanges = () => () => undefined;
 
-function format(iso: string, timeZone?: string) {
-  return new Date(iso).toLocaleString("en-US", {
+/** "Sun 27 Dec, 22:35 CET". Without a time zone it uses the visitor's own. */
+export function formatStreamTime(iso: string, timeZone?: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     hour: "2-digit",
-    hourCycle: "h23",
     minute: "2-digit",
     month: "short",
     timeZone,
     timeZoneName: "short",
-    weekday: "long",
-  });
+    weekday: "short",
+  }).format(new Date(iso));
 }
 
-/** A stream's start in the visitor's own time zone. UTC until the page loads. */
+/** A stream's start in the visitor's own time zone. */
 export function StreamTime({ iso }: { iso: string }) {
   const text = useSyncExternalStore(
     noChanges,
-    () => format(iso),
-    () => format(iso, "UTC")
+    () => formatStreamTime(iso),
+    () => formatStreamTime(iso, HOME_TIME_ZONE)
   );
 
   return <time dateTime={iso}>{text}</time>;
