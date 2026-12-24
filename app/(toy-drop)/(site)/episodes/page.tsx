@@ -1,6 +1,6 @@
 import { Play } from "lucide-react";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
 import { Notice } from "@/components/toy-drop/notice";
 import { PageHeader, Section } from "@/components/toy-drop/page";
 import { Skeleton } from "@/components/toy-drop/skeleton";
@@ -31,22 +31,19 @@ export default function EpisodesPage() {
         </div>
       </Section>
 
-      <Suspense fallback={null}>
-        <StreamBand />
-      </Suspense>
-
-      <Section
-        aria-labelledby="reviewed-projects"
-        className="pt-8 md:pt-16"
-        tone="white"
+      {/* Together, so the page below moves only once. */}
+      <Suspense
+        fallback={
+          <ReviewedProjects>
+            <EpisodesLoading />
+          </ReviewedProjects>
+        }
       >
-        <h2 className={headingClass} id="reviewed-projects">
-          Reviewed projects
-        </h2>
-        <Suspense fallback={<EpisodesLoading />}>
+        <StreamBand />
+        <ReviewedProjects>
           <Episodes />
-        </Suspense>
-      </Section>
+        </ReviewedProjects>
+      </Suspense>
 
       <Section aria-labelledby="livestreams" tone="sky">
         <h2 className={`${headingClass} scroll-mt-6`} id="livestreams">
@@ -62,6 +59,21 @@ export default function EpisodesPage() {
 }
 
 const headingClass = "text-[clamp(2.125rem,4.3vw,3.5rem)] leading-none";
+
+function ReviewedProjects({ children }: { children: ReactNode }) {
+  return (
+    <Section
+      aria-labelledby="reviewed-projects"
+      className="pt-8 md:pt-16"
+      tone="white"
+    >
+      <h2 className={headingClass} id="reviewed-projects">
+        Reviewed projects
+      </h2>
+      {children}
+    </Section>
+  );
+}
 
 /** The hand-edited list, plus every ended stream stored with its video. */
 async function AllRecordings() {
