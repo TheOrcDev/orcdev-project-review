@@ -1,10 +1,13 @@
 "use client";
 
-import { Suspense, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { Button } from "./button";
 import { footerLinks, outsideLinks } from "./nav";
 import { CurrentNavLinks, NavLinks } from "./nav-links";
 import { TextLink } from "./text-link";
+
+/** From here on the header shows its own links (Tailwind's lg). */
+const WIDE_QUERY = "(min-width: 64rem)";
 
 const linkClass = "block py-2 font-display text-[1.75rem] leading-tight";
 
@@ -13,10 +16,19 @@ export function MobileMenu() {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
 
+  // A menu left open while the window grows would block the page behind it.
+  useEffect(() => {
+    const wide = matchMedia(WIDE_QUERY);
+    const onChange = () => wide.matches && dialog.current?.close();
+    wide.addEventListener("change", onChange);
+    return () => wide.removeEventListener("change", onChange);
+  }, []);
+
   return (
-    <div className="lg:hidden">
+    <>
       <Button
         aria-haspopup="dialog"
+        className="lg:hidden"
         onClick={() => dialog.current?.showModal()}
         size="sm"
         variant="secondary"
@@ -52,14 +64,16 @@ export function MobileMenu() {
             </Suspense>
           </ul>
         </nav>
-        <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-3 pb-6">
+        <ul className="mt-6 flex flex-wrap gap-x-6 pb-6">
           {outsideLinks.map((link) => (
             <li key={link.href}>
-              <TextLink href={link.href}>{link.label}</TextLink>
+              <TextLink className="inline-block py-2.5" href={link.href}>
+                {link.label}
+              </TextLink>
             </li>
           ))}
         </ul>
       </dialog>
-    </div>
+    </>
   );
 }

@@ -59,7 +59,8 @@
   }
 
   :focus-visible {
-    outline: 4px solid var(--color-ink);
+    /* Every tone sets --focus, so the ring shows on dark surfaces too. */
+    outline: 4px solid var(--focus, var(--color-ink));
     outline-offset: 3px;
     border-radius: 0.5rem;
   }

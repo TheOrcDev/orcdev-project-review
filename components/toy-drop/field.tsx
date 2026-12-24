@@ -13,7 +13,7 @@ interface FieldProps {
 }
 
 const controlClass =
-  "block w-full min-w-0 rounded-xl border-2 border-ink bg-white px-4 py-3 text-[1.0625rem] text-ink placeholder:text-ink/60 disabled:opacity-60 aria-invalid:border-red-dark aria-invalid:bg-[#fff4f2]";
+  "block w-full min-w-0 rounded-xl border-2 border-ink bg-white px-4 py-3 text-[1.0625rem] text-ink placeholder:text-ink/70 disabled:opacity-60 aria-invalid:border-red-dark aria-invalid:bg-[#fff4f2]";
 
 function errorText(error: FieldProps["error"]): string {
   const messages = Array.isArray(error) ? error : [error];
