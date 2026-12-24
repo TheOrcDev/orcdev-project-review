@@ -1,4 +1,6 @@
 import type { SelectReviewedProject } from "@/db/schema";
+import type { Episode as StreamEpisode } from "@/server/episode-queries";
+import { streamLinks } from "./recordings";
 
 export interface EpisodeProject {
   id: string;
@@ -11,6 +13,8 @@ export interface EpisodeProject {
 export interface Episode {
   number: number;
   projects: EpisodeProject[];
+  /** Empty until the video is added in admin. */
+  watch: { name: string; url: string }[];
 }
 
 const PROTOCOL_RE = /^https?:\/\//i;
@@ -19,7 +23,10 @@ const TRAILING_SLASH_RE = /\/+$/;
 const SEPARATORS_RE = /[\s_-]+/g;
 
 /** Keeps the order the episodes come in, and sorts each one's projects by name. */
-export function groupByEpisode(projects: SelectReviewedProject[]): Episode[] {
+export function groupByEpisode(
+  projects: SelectReviewedProject[],
+  streams: StreamEpisode[]
+): Episode[] {
   const episodes = new Map<number, EpisodeProject[]>();
 
   for (const { batch, githubRepoUrl, id, name } of projects) {
@@ -33,6 +40,9 @@ export function groupByEpisode(projects: SelectReviewedProject[]): Episode[] {
   return [...episodes].map(([number, episodeProjects]) => ({
     number,
     projects: episodeProjects.sort((a, b) => a.name.localeCompare(b.name)),
+    watch: streams
+      .filter((stream) => stream.number === number)
+      .flatMap(streamLinks),
   }));
 }
 

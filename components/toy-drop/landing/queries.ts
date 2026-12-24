@@ -1,12 +1,27 @@
 import "server-only";
-import { asc, count, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, lte } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/db/drizzle";
-import { records, reviewedProjects } from "@/db/schema";
+import {
+  episodes as episodesTable,
+  records,
+  reviewedProjects,
+  votingRounds,
+} from "@/db/schema";
+import { hasErrorCode, MISSING_TABLE } from "@/lib/db-errors";
+import {
+  EPISODES_TAG,
+  type Episode,
+  toStreamState,
+} from "@/server/episode-queries";
 import { countPublicPool, getLatestPicks } from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
 const PACKS = 4;
+/** The whole stream, because the page also shows how many there are. */
+const ALL_PICKS = 2_147_483_647;
+/** Longer than a visitor can get an older copy of the page, see cacheLife. */
+const SOON_MS = 6 * 60 * 1000;
 
 export interface ShownPick {
   description: string;
@@ -16,40 +31,105 @@ export interface ShownPick {
   repoUrl: string;
 }
 
+const PROTOCOL_RE = /^https?:\/\//i;
+
+/** Addresses are stored as people typed them: with https, http or neither. */
 function repoUrl(url: string): string {
-  return url.startsWith("https://") ? url : `https://${url}`;
+  return `https://${url.replace(PROTOCOL_RE, "")}`;
+}
+
+async function isVotingOpen(episode: number, now: Date): Promise<boolean> {
+  const rounds = await db
+    .select({ id: votingRounds.id })
+    .from(votingRounds)
+    .where(
+      and(
+        eq(votingRounds.batch, episode),
+        lte(votingRounds.opensAt, now),
+        gte(votingRounds.closesAt, now)
+      )
+    )
+    .limit(1);
+  return rounds.length > 0;
 }
 
 /**
- * The queue and the newest picks. Both queries keep a pick back until about 30
- * seconds after its reveal, so the page never tells viewers before the stream.
+ * Read here and not through getEpisodes(), which keeps its own copy for a
+ * minute: a cache inside this one would show an old state for longer.
  */
-export async function getQueue() {
+async function readEpisodes(): Promise<Episode[]> {
+  try {
+    const rows = await db
+      .select()
+      .from(episodesTable)
+      .orderBy(desc(episodesTable.number));
+    return rows.map((row) => ({
+      number: row.number,
+      startsAt: row.startsAt?.toISOString() ?? null,
+      status: row.status,
+      twitchUrl: row.twitchUrl,
+      xUrl: row.xUrl,
+      youtubeUrl: row.youtubeUrl,
+    }));
+  } catch (error) {
+    // The page must keep working until the table is created.
+    if (hasErrorCode(error, MISSING_TABLE)) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+/**
+ * Everything that changes around a stream. Shared by all visitors for 10
+ * seconds, and refreshed at once by Go live, End stream, undo and archive.
+ *
+ * The queue and the picks keep a pick back until about 30 seconds after its
+ * reveal, so the page never tells viewers before the stream does.
+ */
+export async function getStream() {
   "use cache";
-  cacheTag(PROJECTS_TAG);
+  cacheTag(PROJECTS_TAG, EPISODES_TAG);
   cacheLife({ expire: 300, revalidate: 10, stale: 30 });
 
-  const [waiting, picks] = await Promise.all([
+  const now = new Date();
+  const [waiting, picks, episodes] = await Promise.all([
     countPublicPool(),
-    getLatestPicks(PACKS),
+    getLatestPicks(ALL_PICKS),
+    readEpisodes(),
   ]);
+  const state = toStreamState(episodes, now.getTime());
+  const label =
+    state.phase === "after"
+      ? `Episode ${state.episode.number}`
+      : "Picked this stream";
+
+  const nextStart = state.phase === "live" ? null : state.next?.startsAt;
 
   return {
-    picks: picks.map(
+    nextIsSoon: nextStart
+      ? Date.parse(nextStart) - now.getTime() < SOON_MS
+      : false,
+    pickCount: picks.length,
+    picks: picks.slice(0, PACKS).map(
       ({ id, project }): ShownPick => ({
         description: project.description,
         id,
-        label: "Picked this stream",
+        label,
         name: project.name,
         repoUrl: repoUrl(project.githubRepoUrl),
       })
     ),
+    state,
+    votingOpen:
+      state.phase === "after" &&
+      (await isVotingOpen(state.episode.number, now)),
     waiting,
   };
 }
 
 /** Past episodes, newest first, with some picks from the latest one. */
-export async function getEpisodes() {
+export async function getShelf() {
   "use cache";
   cacheTag(PROJECTS_TAG);
   cacheLife("hours");
