@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQueryState } from "nuqs";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/toy-drop/button";
 import { Notice } from "@/components/toy-drop/notice";
@@ -11,10 +11,28 @@ import { searchParser } from "./episode-search";
 import { countOf, type Episode, searchEpisodes } from "./episodes";
 
 const INITIAL_VISIBLE_EPISODES = 6;
+const EPISODE_HASH_RE = /^#episode-\d+$/;
 
 export function EpisodeList({ episodes }: { episodes: Episode[] }) {
   const [search, setSearch] = useQueryState("search", searchParser);
   const [showAll, setShowAll] = useState(false);
+
+  // Links like /episodes#episode-3, for example from the shelf on the front
+  // page, also work for episodes that are not shown yet.
+  useEffect(() => {
+    const target = window.location.hash;
+    if (!EPISODE_HASH_RE.test(target)) {
+      return;
+    }
+    if (!showAll) {
+      setShowAll(true);
+      return;
+    }
+    document
+      .querySelector(target)
+      ?.closest("article")
+      ?.scrollIntoView({ block: "start" });
+  }, [showAll]);
 
   const searching = search.trim() !== "";
   const found = searchEpisodes(episodes, search);

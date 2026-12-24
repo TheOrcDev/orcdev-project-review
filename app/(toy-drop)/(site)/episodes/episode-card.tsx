@@ -14,7 +14,7 @@ export function EpisodeCard({
   return (
     <article
       className={cn(
-        "relative flex min-w-0 flex-col rounded-[1.25rem] px-3 pt-9 pb-3 shadow-toy",
+        "relative flex min-w-0 scroll-mt-4 flex-col rounded-[1.25rem] px-3 pt-9 pb-3 shadow-toy",
         toneClass[packTone(number)]
       )}
     >
