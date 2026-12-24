@@ -63,8 +63,14 @@ export function PackCard({
         className="absolute top-4 left-1/2 h-3.5 w-16 -translate-x-1/2 rounded-lg bg-white shadow-[inset_0_2px_3px_#0004]"
       />
       {label ? <p className="font-bold text-[0.9375rem]">{label}</p> : null}
-      <div className="toy-blister mt-3 mb-4">
-        <OrcPicture orc={orc} />
+      {/* On phones a full-width card gets a short bubble, a narrow one keeps it. */}
+      <div className="@container mt-3 mb-4">
+        <div className="toy-blister max-sm:@min-[16.25rem]:h-48 max-sm:@min-[16.25rem]:rounded-t-[4rem]">
+          <OrcPicture
+            className="max-sm:@min-[16.25rem]:h-full max-sm:@min-[16.25rem]:object-contain"
+            orc={orc}
+          />
+        </div>
       </div>
       <Heading className="text-[1.625rem] leading-[1.1] [overflow-wrap:anywhere]">
         {href ? (
