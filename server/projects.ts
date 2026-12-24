@@ -206,11 +206,11 @@ export async function deleteAllProjectsAndAddToReviewedProjects() {
       ),
       reviewed_insert AS (
         INSERT INTO ${reviewedProjects} (
-          ${reviewedProjects.name},
-          ${reviewedProjects.githubRepoUrl},
-          ${reviewedProjects.description},
-          ${reviewedProjects.xHandle},
-          ${reviewedProjects.batch}
+          name,
+          github_repo_url,
+          description,
+          x_handle,
+          batch
         )
         SELECT
           ${projects.name},
@@ -225,10 +225,10 @@ export async function deleteAllProjectsAndAddToReviewedProjects() {
       ),
       previous_insert AS (
         INSERT INTO ${previouslySubmittedProjects} (
-          ${previouslySubmittedProjects.name},
-          ${previouslySubmittedProjects.githubRepoUrl},
-          ${previouslySubmittedProjects.description},
-          ${previouslySubmittedProjects.xHandle}
+          name,
+          github_repo_url,
+          description,
+          x_handle
         )
         SELECT
           ${projects.name},
@@ -236,7 +236,7 @@ export async function deleteAllProjectsAndAddToReviewedProjects() {
           ${projects.description},
           ${projects.xHandle}
         FROM ${projects}
-        ON CONFLICT (${previouslySubmittedProjects.githubRepoUrl}) DO NOTHING
+        ON CONFLICT (github_repo_url) DO NOTHING
         RETURNING ${previouslySubmittedProjects.id}
       )
       DELETE FROM ${projects}
