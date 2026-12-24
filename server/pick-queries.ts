@@ -6,14 +6,15 @@ import { picks, projects } from "@/db/schema";
 /** Stream viewers are several seconds behind, so public pages wait this long. */
 const PUBLIC_DELAY = sql`interval '30 seconds'`;
 
-const MISSING_TABLE = "42P01";
+/** A table or a column does not exist yet. */
+const MISSING = ["42P01", "42703"];
 
 export function isMissingTable(error: unknown): boolean {
   if (!(error instanceof Error)) {
     return false;
   }
   return (
-    ("code" in error && error.code === MISSING_TABLE) ||
+    ("code" in error && MISSING.includes(String(error.code))) ||
     isMissingTable(error.cause)
   );
 }
@@ -52,6 +53,8 @@ export async function getLatestPicks(limit = 3) {
     return await db
       .select({
         id: picks.id,
+        kind: picks.kind,
+        poolSize: picks.poolSize,
         project: picks.project,
         revealedAt: picks.revealedAt,
       })

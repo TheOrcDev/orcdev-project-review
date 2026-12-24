@@ -209,7 +209,7 @@ export const hordeWords = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     // Empty while the word is only prepared.
     openedAt: timestamp("opened_at"),
-    // Never send this to a page or a log.
+    // Secret until it opens. Only getOpenHordeWord() may return it; never log it.
     word: text("word").notNull(),
   },
   (t) => [

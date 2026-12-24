@@ -6,6 +6,8 @@ import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db/drizzle";
 import {
+  hordeEntries,
+  hordeWords,
   type PickedProject,
   picks,
   previouslySubmittedProjects,
@@ -16,17 +18,22 @@ import { getAdmin, isAdmin } from "@/lib/admin";
 import { isMissingTable } from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
-const RULES_VERSION = "equal-v1";
+const RULES_VERSION = { horde: "horde-v1", main: "equal-v1" };
 const MAX_DRAWS = 3;
 const PREVIEW_COUNT = 10;
 const MAX_REASON_LENGTH = 200;
 
 const uuid = z.uuid();
 const voidAction = z.enum(["put_back", "discard"]);
+const pickKind = z.enum(["main", "horde"]);
+
+export type PickKind = z.infer<typeof pickKind>;
 
 export interface Pick {
   id: string;
-  /** Projects in the pool when it was drawn, for "1 of 60". */
+  /** `horde`: drawn only from projects of people who joined in. */
+  kind: PickKind;
+  /** Projects in this draw, for "1 of 60". */
   poolSize: number;
   project: PickedProject;
 }
@@ -55,6 +62,8 @@ export type StartPickResult =
       status: "picked";
     }
   | { status: "empty" }
+  /** This stream already has its Horde pick. */
+  | { message: string; status: "horde_done" }
   | Failure;
 
 export type ArchiveResult =
@@ -79,6 +88,18 @@ function failure(error: unknown, message: string): Failure {
   };
 }
 
+/** This stream has a Horde pick that was not undone. */
+const isHordeDone = sql`EXISTS (
+  SELECT 1 FROM ${picks}
+  WHERE ${picks.kind} = 'horde'
+    AND ${picks.voidedAt} IS NULL
+    AND ${picks.archivedAt} IS NULL
+)`;
+const hasJoined = sql`EXISTS (
+  SELECT 1 FROM ${hordeEntries}
+  WHERE ${hordeEntries.projectId} = ${projects.id}
+    AND ${hordeEntries.archivedAt} IS NULL
+)`;
 const isInPool = and(isNull(projects.deletedAt), isNull(projects.resetDate));
 const isOpen = and(isNull(picks.revealedAt), isNull(picks.voidedAt));
 
@@ -89,14 +110,31 @@ const isOpen = and(isNull(picks.revealedAt), isNull(picks.voidedAt));
  */
 const takeLock = () => db.execute(sql`SELECT pg_advisory_xact_lock(72001)`);
 
-const closePick = (id: string) =>
+const closePick = (id: string | null) =>
   db
     .update(picks)
     .set({ revealedAt: sql`now()` })
-    .where(and(eq(picks.id, id), isOpen));
+    .where(and(sql`${picks.id} = ${id}::uuid`, isOpen));
+
+/**
+ * Closes the secret word before a Horde draw, so everybody who was told that
+ * they are in is really in. Not when nothing can be drawn anyway.
+ */
+const closeWordForDraw = (seenId: string | null) =>
+  db.execute(sql`
+    UPDATE ${hordeWords} SET closes_at = clock_timestamp()
+    WHERE ${hordeWords.closesAt} > clock_timestamp()
+      AND NOT ${isHordeDone}
+      AND NOT EXISTS (
+        SELECT 1 FROM ${picks}
+        WHERE ${isOpen} AND ${picks.id} IS DISTINCT FROM ${seenId}::uuid
+      )
+      AND EXISTS (SELECT 1 FROM ${projects} WHERE ${isInPool} AND ${hasJoined})
+  `);
 
 /** Saves the drawn project as a pick, unless one is open or it is gone. */
 function savePick(
+  kind: PickKind,
   requestId: string,
   adminId: string,
   draw: { projectId: string; ticket: number; ticketsTotal: number } | null
@@ -111,14 +149,16 @@ function savePick(
           SELECT 1 FROM ${picks}
           WHERE ${picks.requestId} = ${requestId}::uuid OR (${isOpen})
         )
+        AND NOT (${kind} = 'horde' AND ${isHordeDone})
       RETURNING id, name, description, github_repo_url, x_handle
     )
     INSERT INTO ${picks} (
-      request_id, project_id, project, pool_size,
+      request_id, kind, project_id, project, pool_size,
       ticket, tickets_total, rules_version, picked_by
     )
     SELECT
       ${requestId}::uuid,
+      ${kind},
       id,
       jsonb_build_object(
         'id', id,
@@ -130,7 +170,7 @@ function savePick(
       ${draw?.ticketsTotal ?? 0}::int,
       ${draw?.ticket ?? 0}::int,
       ${draw?.ticketsTotal ?? 0}::int,
-      ${RULES_VERSION},
+      ${RULES_VERSION[kind]},
       ${adminId}
     FROM winner
   `);
@@ -140,6 +180,7 @@ const readPick = (requestId: string) =>
   db
     .select({
       id: picks.id,
+      kind: picks.kind,
       poolSize: picks.poolSize,
       project: picks.project,
       projectId: picks.projectId,
@@ -163,10 +204,13 @@ function somePreviews(names: string[]): string[] {
  * Draws one project. The same requestId always returns the same pick, and an
  * open pick is returned instead of drawing a second one. `seenId` is the pick
  * the page has already shown: it is closed first, so it cannot come back.
+ *
+ * `horde` draws only from projects of people who joined in, once per stream.
  */
 export async function startPick(
   requestId: string,
-  seenId: string | null
+  seenId: string | null,
+  kind: PickKind = "main"
 ): Promise<StartPickResult> {
   const admin = await getAdmin();
   if (!admin) {
@@ -176,6 +220,11 @@ export async function startPick(
   try {
     const request = uuid.parse(requestId);
     const seen = uuid.nullable().parse(seenId);
+    const chosen = pickKind.parse(kind);
+
+    if (chosen === "horde") {
+      await db.batch([takeLock(), closeWordForDraw(seen)]);
+    }
 
     for (let attempt = 0; attempt < MAX_DRAWS; attempt += 1) {
       // Later attempts depend on what the earlier one found.
@@ -183,22 +232,27 @@ export async function startPick(
       const pool = await db
         .select({ id: projects.id, name: projects.name })
         .from(projects)
-        .where(isInPool)
+        .where(chosen === "horde" ? and(isInPool, hasJoined) : isInPool)
         .orderBy(asc(projects.id));
       const ticket = pool.length > 0 ? randomInt(pool.length) : 0;
       const drawn = pool.at(ticket);
 
-      const save = savePick(
-        request,
-        admin.id,
-        drawn
-          ? { projectId: drawn.id, ticket, ticketsTotal: pool.length }
-          : null
-      );
-      const read = readPick(request);
-      const [pick] = seen
-        ? (await db.batch([takeLock(), closePick(seen), save, read]))[3]
-        : (await db.batch([takeLock(), save, read]))[2];
+      const [, , , [pick], { rows }] = await db.batch([
+        takeLock(),
+        closePick(seen),
+        savePick(
+          chosen,
+          request,
+          admin.id,
+          drawn
+            ? { projectId: drawn.id, ticket, ticketsTotal: pool.length }
+            : null
+        ),
+        readPick(request),
+        db.execute<{ horde_done: boolean }>(
+          sql`SELECT ${isHordeDone} AS horde_done`
+        ),
+      ]);
 
       if (pick?.voidedAt) {
         return {
@@ -208,7 +262,12 @@ export async function startPick(
       }
       if (pick) {
         return {
-          pick: { id: pick.id, poolSize: pick.poolSize, project: pick.project },
+          pick: {
+            id: pick.id,
+            kind: pick.kind,
+            poolSize: pick.poolSize,
+            project: pick.project,
+          },
           previews: somePreviews(
             pool
               .filter((project) => project.id !== pick.projectId)
@@ -216,6 +275,12 @@ export async function startPick(
           ),
           recovered: pick.requestId !== request,
           status: "picked",
+        };
+      }
+      if (chosen === "horde" && rows[0].horde_done) {
+        return {
+          message: "This stream already has its Horde pick.",
+          status: "horde_done",
         };
       }
       if (!drawn) {
@@ -250,6 +315,7 @@ export async function getOpenPick(): Promise<Pick | null> {
     const [pick] = await db
       .select({
         id: picks.id,
+        kind: picks.kind,
         poolSize: picks.poolSize,
         project: picks.project,
       })
@@ -433,6 +499,20 @@ export async function archiveStreamProjects(
               THEN (SELECT max(batch) FROM reviewed_insert)
             END
           WHERE ${picks.archivedAt} IS NULL AND EXISTS (SELECT 1 FROM ready)
+        ),
+        entries_stamped AS (
+          UPDATE ${hordeEntries} SET
+            archived_at = now(),
+            episode_number = (SELECT max(batch) FROM reviewed_insert),
+            user_id = NULL
+          WHERE ${hordeEntries.archivedAt} IS NULL
+            AND EXISTS (SELECT 1 FROM ready)
+        ),
+        used_word AS (
+          -- A word already prepared for the next stream stays.
+          DELETE FROM ${hordeWords}
+          WHERE ${hordeWords.openedAt} IS NOT NULL
+            AND EXISTS (SELECT 1 FROM ready)
         ),
         emptied AS (
           DELETE FROM ${projects} WHERE EXISTS (SELECT 1 FROM ready)
