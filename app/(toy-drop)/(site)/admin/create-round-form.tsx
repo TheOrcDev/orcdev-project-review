@@ -14,7 +14,8 @@ export function CreateRoundForm() {
     createVotingRound,
     INITIAL_CREATE_ROUND_STATE
   );
-  const { fieldErrors } = state;
+  // React empties the form after every submit, back to these default values.
+  const { fieldErrors, values } = state;
 
   return (
     <Card>
@@ -28,6 +29,7 @@ export function CreateRoundForm() {
         </p>
 
         <TextField
+          defaultValue={values?.batch ?? ""}
           error={fieldErrors?.batch}
           id="batch"
           label="Batch number (episode)"
@@ -38,6 +40,7 @@ export function CreateRoundForm() {
           type="number"
         />
         <TextField
+          defaultValue={values?.title ?? ""}
           error={fieldErrors?.title}
           id="title"
           label="Title"
@@ -46,6 +49,7 @@ export function CreateRoundForm() {
           required
         />
         <TextField
+          defaultValue={values?.livestreamUrl ?? ""}
           error={fieldErrors?.livestreamUrl}
           id="livestreamUrl"
           label="Livestream URL (optional)"
@@ -54,7 +58,7 @@ export function CreateRoundForm() {
           type="url"
         />
         <TextField
-          defaultValue="7"
+          defaultValue={values?.durationDays ?? "7"}
           error={fieldErrors?.durationDays}
           id="durationDays"
           label="Voting duration (days)"
