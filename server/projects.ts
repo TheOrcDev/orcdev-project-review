@@ -1,6 +1,6 @@
 "use server";
 
-import { and, count, desc, eq, isNull, max, sql } from "drizzle-orm";
+import { count, desc, isNull, max, sql } from "drizzle-orm";
 import {
   refresh,
   revalidatePath,
@@ -9,11 +9,7 @@ import {
 } from "next/cache";
 import type { z } from "zod";
 import { db } from "@/db/drizzle";
-import {
-  projects,
-  records,
-  reviewedProjects,
-} from "@/db/schema";
+import { projects, records, reviewedProjects } from "@/db/schema";
 import {
   type CreateProjectResult,
   type ProjectField,
