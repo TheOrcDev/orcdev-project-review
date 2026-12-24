@@ -10,6 +10,7 @@ import { isAdmin } from "@/lib/admin";
 import { auth } from "@/lib/auth";
 import { getRoundStatus, RoundBadge } from "../vote/round-status";
 import { CreateRoundForm } from "./create-round-form";
+import { StreamControls } from "./stream-controls";
 
 const formatDate = (date: Date) =>
   date.toLocaleDateString("en-US", { dateStyle: "medium" });
@@ -33,7 +34,9 @@ export async function AdminContent() {
 
   return (
     <Page>
-      <PageHeader title="Admin: voting rounds" />
+      <PageHeader title="Admin" />
+
+      <StreamControls />
 
       <div className="grid items-start gap-8 lg:grid-cols-2">
         <CreateRoundForm />
