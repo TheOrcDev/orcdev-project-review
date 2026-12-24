@@ -85,6 +85,10 @@ export function JoinPanel({
         });
         if (!result.ok) {
           setFailure(result);
+          // The page then shows the project this person joined in with.
+          if (result.reason === "person_already_in") {
+            router.refresh();
+          }
           return;
         }
         setSent(true);

@@ -70,9 +70,10 @@ export default function RulesPage() {
       <section className="flex flex-col gap-3">
         <h2 className={headingClass}>What we keep</h2>
         <p>
-          When you join in, we store which GitHub account entered which project.
-          After the stream, when the queue is archived, we remove the account
-          from the entry.
+          Signing in with GitHub saves your account on this site, as it does for
+          voting. When you join in, we also store which project you entered.
+          After the stream, when the queue is archived, that entry is no longer
+          linked to your account.
         </p>
       </section>
 

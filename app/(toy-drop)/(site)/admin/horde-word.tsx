@@ -23,8 +23,6 @@ const NO_ANSWER: Result = {
 interface HordeWordProps {
   entries: number;
   hasWord: boolean;
-  /** Drops when a joined project is picked, so only OrcDev may see it. */
-  inDraw: number;
   isDrawn: boolean;
   isOpen: boolean;
   secondsLeft: number;
@@ -33,7 +31,6 @@ interface HordeWordProps {
 export function HordeWord({
   entries,
   hasWord,
-  inDraw,
   isDrawn,
   isOpen,
   secondsLeft,
@@ -128,7 +125,7 @@ export function HordeWord({
       <p className="font-bold">
         {isDrawn
           ? "This stream already had its Horde pick."
-          : `Joined in: ${entries}. In the draw: ${inDraw}.`}
+          : `Joined in: ${entries}`}
       </p>
     </Card>
   );
