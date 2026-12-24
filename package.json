@@ -36,6 +36,7 @@
     "server-only": "^0.0.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
+    "three": "^0.187.0",
     "vaul": "^1.1.2",
     "zod": "^4.6.7"
   },
@@ -45,6 +46,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "drizzle-kit": "^0.31.11",
     "husky": "^9.1.7",
     "tailwindcss": "^4.3.5",

@@ -2,23 +2,33 @@ import { Community } from "@/components/toy-drop/landing/community";
 import { EpisodeShelf } from "@/components/toy-drop/landing/episode-shelf";
 import { Hero } from "@/components/toy-drop/landing/hero";
 import { LatestPicks } from "@/components/toy-drop/landing/latest-picks";
-import { getEpisodes, getQueue } from "@/components/toy-drop/landing/queries";
+import { getShelf, getStream } from "@/components/toy-drop/landing/queries";
 
 const PACKS = 4;
 
 export default async function LandingPage() {
-  const [queue, { episodes, latestPicks, record }] = await Promise.all([
-    getQueue(),
-    getEpisodes(),
-  ]);
-  const picks = [...queue.picks, ...latestPicks].slice(0, PACKS);
+  const [stream, shelf] = await Promise.all([getStream(), getShelf()]);
+  const { state } = stream;
+  // Archiving moves the picks of an ended stream to the shelf.
+  const archived =
+    state.phase === "after"
+      ? shelf.episodes.find(({ number }) => number === state.episode.number)
+      : undefined;
 
   return (
     <main>
-      <Hero waiting={queue.waiting} />
-      <LatestPicks picks={picks} />
+      <Hero
+        latestPick={stream.picks.at(0)?.name}
+        pickCount={archived?.projects ?? stream.pickCount}
+        state={state}
+        votingOpen={stream.votingOpen}
+        waiting={stream.waiting}
+      />
+      <LatestPicks
+        picks={[...stream.picks, ...shelf.latestPicks].slice(0, PACKS)}
+      />
       <Community />
-      <EpisodeShelf episodes={episodes} record={record} />
+      <EpisodeShelf episodes={shelf.episodes} record={shelf.record} />
     </main>
   );
 }

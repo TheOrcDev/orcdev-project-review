@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import type { NavLink } from "./nav";
+import { prefetchFor } from "./old-pages";
 
 export function NavLinks({
   className,
@@ -30,6 +31,7 @@ export function NavLinks({
           )}
           href={link.href}
           onClick={onNavigate}
+          prefetch={prefetchFor(link.href)}
         >
           {link.label}
         </Link>
