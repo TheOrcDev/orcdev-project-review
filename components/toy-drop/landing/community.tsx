@@ -5,7 +5,7 @@ const ways = [
   {
     href: "https://join.thehorde.dev/",
     link: "Join the Horde",
-    text: "One pick every stream comes from the Horde's Discord.",
+    text: "Talk code with the Horde and show what you are building.",
     title: "Discord",
   },
   {
@@ -29,7 +29,7 @@ export function Community() {
         className="text-[clamp(2.125rem,4.3vw,4rem)] leading-none"
         id="community"
       >
-        More ways out of the box
+        More outside the box
       </h2>
       <ul className="mt-9 grid gap-8 md:grid-cols-3 md:gap-12">
         {ways.map((way) => (
