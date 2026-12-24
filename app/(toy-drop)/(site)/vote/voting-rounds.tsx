@@ -16,6 +16,11 @@ import { cn } from "@/lib/utils";
 import { cardTone } from "./card-tone";
 import { getRoundStatus, RoundBadge } from "./round-status";
 
+/** Most titles already say "Episode 26". A date with a 26 in it does not count. */
+function namesEpisode({ batch, title }: SelectVotingRound): boolean {
+  return new RegExp(`episode\\s*#?${batch}\\b`, "i").test(title);
+}
+
 /** The round people can vote in now gets the big box. */
 function OpenRound({ round }: { round: SelectVotingRound }) {
   return (
@@ -26,9 +31,7 @@ function OpenRound({ round }: { round: SelectVotingRound }) {
       <div className="flex min-w-0 flex-col items-start gap-4">
         <div className="flex flex-wrap items-center gap-3 font-semibold">
           <RoundBadge status="open" />
-          {round.title.includes(String(round.batch)) ? null : (
-            <span>Episode {round.batch}</span>
-          )}
+          {namesEpisode(round) ? null : <span>Episode {round.batch}</span>}
         </div>
         <h2 className={sectionHeadingClass}>{round.title}</h2>
         <Button asChild className="mt-2" size="lg">
