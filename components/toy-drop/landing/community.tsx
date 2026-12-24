@@ -1,5 +1,6 @@
 import { Section } from "../page";
 import { TextLink } from "../text-link";
+import { HordePickInvite } from "./horde-pick-invite";
 
 const ways = [
   {
@@ -40,6 +41,7 @@ export function Community() {
           </li>
         ))}
       </ul>
+      <HordePickInvite />
     </Section>
   );
 }

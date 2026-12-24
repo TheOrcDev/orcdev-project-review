@@ -12,6 +12,7 @@ import { hasErrorCode, MISSING_TABLE } from "@/lib/db-errors";
 import {
   EPISODES_TAG,
   type Episode,
+  type StreamState,
   toStreamState,
 } from "@/server/episode-queries";
 import { countPublicPool, getLatestPicks } from "@/server/pick-queries";
@@ -80,6 +81,17 @@ async function readEpisodes(): Promise<Episode[]> {
   }
 }
 
+/** The Horde pick is named only here, with the pick, after the public delay. */
+function pickLabel(kind: "horde" | "main", state: StreamState): string {
+  if (state.phase === "after") {
+    const { number } = state.episode;
+    return kind === "horde"
+      ? `Horde pick, episode ${number}`
+      : `Episode ${number}`;
+  }
+  return kind === "horde" ? "Horde pick, this stream" : "Picked this stream";
+}
+
 /**
  * Everything that changes around a stream. Shared by all visitors for 10
  * seconds, and refreshed at once by Go live, End stream, undo and archive.
@@ -99,10 +111,6 @@ export async function getStream() {
     readEpisodes(),
   ]);
   const state = toStreamState(episodes, now.getTime());
-  const label =
-    state.phase === "after"
-      ? `Episode ${state.episode.number}`
-      : "Picked this stream";
 
   const nextStart = state.phase === "live" ? null : state.next?.startsAt;
 
@@ -112,10 +120,10 @@ export async function getStream() {
       : false,
     pickCount: picks.length,
     picks: picks.slice(0, PACKS).map(
-      ({ id, project }): ShownPick => ({
+      ({ id, kind, project }): ShownPick => ({
         description: project.description,
         id,
-        label,
+        label: pickLabel(kind, state),
         name: project.name,
         repoUrl: repoUrl(project.githubRepoUrl),
       })
