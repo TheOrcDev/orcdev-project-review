@@ -138,7 +138,14 @@ function savePick(
 
 const readPick = (requestId: string) =>
   db
-    .select()
+    .select({
+      id: picks.id,
+      poolSize: picks.poolSize,
+      project: picks.project,
+      projectId: picks.projectId,
+      requestId: picks.requestId,
+      voidedAt: picks.voidedAt,
+    })
     .from(picks)
     .where(or(eq(picks.requestId, requestId), isOpen))
     .orderBy(desc(eq(picks.requestId, requestId)))

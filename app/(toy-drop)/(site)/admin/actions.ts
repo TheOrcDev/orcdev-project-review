@@ -127,6 +127,8 @@ export async function createVotingRound(
     };
   }
 
+  // The front page links to the vote after a stream.
+  revalidatePath("/");
   revalidatePath("/admin");
   revalidatePath("/vote");
   return {};

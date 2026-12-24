@@ -50,7 +50,7 @@ interface Handlers {
   onChange: (view: MachineView) => void;
   onDone: (winner: ClawWinner) => void;
   onReveal: (winner: ClawWinner) => void;
-  onStart: () => Promise<ClawWinner>;
+  onStart: () => Promise<ClawWinner | null>;
 }
 
 const STORAGE_KEY = "orc-machine-sound";
@@ -95,6 +95,8 @@ export class Machine {
   readonly #listeners = new AbortController();
   readonly #observers: { disconnect: () => void }[] = [];
   #picks = 0;
+  /** Shown as soon as the picture is there. */
+  #early: ClawWinner | null = null;
   readonly #reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   #restTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #room: Room;
@@ -198,7 +200,17 @@ export class Machine {
   }
 
   dismiss() {
+    this.#early = null;
     this.#show.dismiss();
+  }
+
+  /** Opens the card at once: no claw, no sound, no `onReveal`. */
+  present(winner: ClawWinner) {
+    if (this.#view.picture === "loading") {
+      this.#early = winner;
+    } else {
+      this.#show.present(winner);
+    }
   }
 
   setMuted(isMuted: boolean) {
@@ -237,6 +249,14 @@ export class Machine {
       case "done":
         this.#stage?.finish();
         this.#handlers.onDone(event.winner);
+        this.#stage?.sync(this.#settings.pool);
+        break;
+      case "present":
+        this.#stage?.setWinner(event.winner.id);
+        this.#stage?.reveal(true);
+        break;
+      case "empty":
+        this.#sound.cut();
         this.#stage?.sync(this.#settings.pool);
         break;
       case "error":
@@ -348,6 +368,7 @@ export class Machine {
     this.#label();
     this.#resize();
     this.#change({ picture: "3d" });
+    this.#showEarly();
     // Text in the picture is drawn again once the font is there.
     document.fonts
       .load(`40px ${display}`)
@@ -360,6 +381,15 @@ export class Machine {
     if (!this.#isClosed) {
       this.#dropPicture();
       this.#change({ picture: "plain" });
+      this.#showEarly();
+    }
+  }
+
+  #showEarly() {
+    const winner = this.#early;
+    this.#early = null;
+    if (winner) {
+      this.#show.present(winner);
     }
   }
 

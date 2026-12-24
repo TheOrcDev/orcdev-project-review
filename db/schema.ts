@@ -159,6 +159,10 @@ export const picks = pgTable(
     archivedAt: timestamp("archived_at"),
     episodeNumber: integer("episode_number"),
     id: uuid("id").primaryKey().defaultRandom(),
+    /** `horde`: drawn only from projects of people who joined in. */
+    kind: text("kind", { enum: ["main", "horde"] })
+      .default("main")
+      .notNull(),
     pickedAt: timestamp("picked_at").defaultNow().notNull(),
     pickedBy: text("picked_by").notNull(),
     poolSize: integer("pool_size").notNull(),
@@ -180,9 +184,68 @@ export const picks = pgTable(
     uniqueIndex("picks_one_open")
       .on(sql`(true)`)
       .where(sql`${t.revealedAt} IS NULL AND ${t.voidedAt} IS NULL`),
+    // At most one Horde pick per stream, not counting undone ones.
+    uniqueIndex("picks_one_horde")
+      .on(sql`(true)`)
+      .where(
+        sql`${t.kind} = 'horde' AND ${t.voidedAt} IS NULL AND ${t.archivedAt} IS NULL`
+      ),
+    check("picks_kind", sql`${t.kind} IN ('main', 'horde')`),
     check(
       "picks_void_action",
       sql`(${t.voidAction} IS NULL) = (${t.voidedAt} IS NULL) AND (${t.voidAction} IS NULL OR ${t.voidAction} IN ('put_back', 'discard'))`
+    ),
+  ]
+);
+
+// ─── Horde pick ─────────────────────────────────────────────────
+
+/** This stream's secret word. One row; archiving removes it. */
+export const hordeWords = pgTable(
+  "horde_words",
+  {
+    closesAt: timestamp("closes_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Empty while the word is only prepared.
+    openedAt: timestamp("opened_at"),
+    // Never send this to a page or a log.
+    word: text("word").notNull(),
+  },
+  (t) => [
+    uniqueIndex("horde_words_one").on(sql`(true)`),
+    check(
+      "horde_words_open",
+      sql`(${t.openedAt} IS NULL) = (${t.closesAt} IS NULL)`
+    ),
+  ]
+);
+
+/** Projects in the draw for the Horde pick. */
+export const hordeEntries = pgTable(
+  "horde_entries",
+  {
+    archivedAt: timestamp("archived_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    episodeNumber: integer("episode_number"),
+    id: uuid("id").primaryKey().defaultRandom(),
+    // No foreign key: archiving deletes projects.
+    projectId: uuid("project_id").notNull(),
+    // Who joined in. Archiving empties it.
+    userId: text("user_id"),
+    way: text("way", { enum: ["secret_word"] }).notNull(),
+  },
+  (t) => [
+    // Per stream: one entry per project and one per person.
+    uniqueIndex("horde_entries_one_per_project")
+      .on(t.projectId)
+      .where(sql`${t.archivedAt} IS NULL`),
+    uniqueIndex("horde_entries_one_per_person")
+      .on(t.userId)
+      .where(sql`${t.archivedAt} IS NULL`),
+    check(
+      "horde_entries_archived",
+      sql`${t.archivedAt} IS NULL OR ${t.userId} IS NULL`
     ),
   ]
 );
@@ -228,6 +291,8 @@ export type SelectEpisode = typeof episodes.$inferSelect;
 export const schema = {
   accounts,
   episodes,
+  hordeEntries,
+  hordeWords,
   picks,
   previouslySubmittedProjects,
   projects,
