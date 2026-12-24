@@ -19,7 +19,7 @@ import {
 } from "@/lib/horde-rules";
 import { parseRepoUrl } from "@/lib/project-rules";
 import { createRecentLimit, type Place } from "@/lib/recent-limit";
-import { isMissingTable } from "@/server/pick-queries";
+import { isHordeDone, isMissingTable } from "@/server/pick-queries";
 import { isRepo } from "@/server/project-queries";
 
 const MAX_WRONG_WORDS = 5;
@@ -78,7 +78,10 @@ export async function saveHordeWord(word: string): Promise<HordeActionResult> {
   });
 }
 
-/** Opens the word for people to type. Pressing again changes nothing. */
+/**
+ * Opens the word for people to type. Pressing again changes nothing. Not after
+ * the Horde pick: nobody who joins then could be drawn.
+ */
 export async function openHordeWord(): Promise<HordeActionResult> {
   return await change(async () => {
     const [, , { rows }] = await db.batch([
@@ -87,11 +90,21 @@ export async function openHordeWord(): Promise<HordeActionResult> {
         UPDATE ${hordeWords} SET
           opened_at = clock_timestamp(),
           closes_at = clock_timestamp() + make_interval(mins => ${HORDE_MINUTES}::int)
-        WHERE ${isWordOpen} IS NOT TRUE
+        WHERE ${isWordOpen} IS NOT TRUE AND NOT ${isHordeDone}
       `),
-      db.execute(sql`SELECT 1 FROM ${hordeWords}`),
+      db.execute<{ has_word: boolean; is_done: boolean }>(sql`
+        SELECT
+          EXISTS (SELECT 1 FROM ${hordeWords}) AS has_word,
+          ${isHordeDone} AS is_done
+      `),
     ]);
-    return rows.length > 0
+    if (rows[0].is_done) {
+      return {
+        message: "This stream already has its Horde pick.",
+        ok: false,
+      };
+    }
+    return rows[0].has_word
       ? { ok: true }
       : { message: "Save a secret word first.", ok: false };
   });

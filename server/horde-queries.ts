@@ -5,7 +5,7 @@ import { db } from "@/db/drizzle";
 import { hordeEntries, hordeWords, picks, projects } from "@/db/schema";
 import { isAdmin } from "@/lib/admin";
 import { auth } from "@/lib/auth";
-import { isMissingTable } from "@/server/pick-queries";
+import { isHordeDone, isMissingTable } from "@/server/pick-queries";
 
 // Nothing here reads the secret word itself.
 
@@ -15,6 +15,8 @@ export interface HordeState {
   /** Everybody who joined in this stream, picked or not. */
   entries: number;
   isOpen: boolean;
+  /** A word was open and is closed now, or it is still open. */
+  wasOpened: boolean;
 }
 
 export interface HordeAdminState extends HordeState {
@@ -31,6 +33,7 @@ const NOTHING: HordeAdminState = {
   inDraw: 0,
   isDrawn: false,
   isOpen: false,
+  wasOpened: false,
 };
 
 async function readState(): Promise<HordeAdminState> {
@@ -41,9 +44,13 @@ async function readState(): Promise<HordeAdminState> {
       in_draw: number;
       is_drawn: boolean;
       seconds_left: number | null;
+      was_opened: boolean;
     }>(sql`
       SELECT
         EXISTS (SELECT 1 FROM ${hordeWords}) AS has_word,
+        EXISTS (
+          SELECT 1 FROM ${hordeWords} WHERE ${hordeWords.openedAt} IS NOT NULL
+        ) AS was_opened,
         (
           SELECT extract(epoch FROM ${hordeWords.closesAt} - now())::float
           FROM ${hordeWords}
@@ -69,12 +76,7 @@ async function readState(): Promise<HordeAdminState> {
               )
             )
         ) AS in_draw,
-        EXISTS (
-          SELECT 1 FROM ${picks}
-          WHERE ${picks.kind} = 'horde'
-            AND ${picks.voidedAt} IS NULL
-            AND ${picks.archivedAt} IS NULL
-        ) AS is_drawn
+        ${isHordeDone} AS is_drawn
     `);
     const [row] = rows;
     const secondsLeft = row.seconds_left;
@@ -89,6 +91,7 @@ async function readState(): Promise<HordeAdminState> {
       inDraw: row.in_draw,
       isDrawn: row.is_drawn,
       isOpen: secondsLeft !== null,
+      wasOpened: row.was_opened,
     };
   } catch (error) {
     // Pages must keep working until the tables are created.
@@ -103,8 +106,8 @@ async function readState(): Promise<HordeAdminState> {
 export async function getHordeState(): Promise<HordeState> {
   // Reads the session cookies first, so it never runs while prerendering.
   await headers();
-  const { closesAt, entries, isOpen } = await readState();
-  return { closesAt, entries, isOpen };
+  const { closesAt, entries, isOpen, wasOpened } = await readState();
+  return { closesAt, entries, isOpen, wasOpened };
 }
 
 /** For OrcDev's page. Null for everybody else. */

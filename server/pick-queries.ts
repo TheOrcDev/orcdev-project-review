@@ -19,6 +19,14 @@ export function isMissingTable(error: unknown): boolean {
   );
 }
 
+/** This stream has a Horde pick that was not undone. */
+export const isHordeDone = sql`EXISTS (
+  SELECT 1 FROM ${picks}
+  WHERE ${picks.kind} = 'horde'
+    AND ${picks.voidedAt} IS NULL
+    AND ${picks.archivedAt} IS NULL
+)`;
+
 /** Projects in the pool, plus any pick the public must not notice yet. */
 export async function countPublicPool(): Promise<number> {
   const inPool = sql`${projects.deletedAt} IS NULL`;
