@@ -1,8 +1,9 @@
 export type Tone =
-  "box" | "coral" | "ink" | "leaf" | "sky" | "studio" | "white";
+  "blue" | "box" | "coral" | "ink" | "leaf" | "sky" | "studio" | "white";
 
 /** Background and text together, so text always keeps enough contrast. */
 export const toneClass: Record<Tone, string> = {
+  blue: "bg-sky text-ink",
   box: "bg-box text-ink",
   coral: "bg-coral text-ink",
   ink: "bg-ink text-white",
