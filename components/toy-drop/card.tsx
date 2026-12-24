@@ -72,7 +72,7 @@ export function PackCard({
           />
         </div>
       </div>
-      <Heading className="text-[1.625rem] leading-[1.1] [overflow-wrap:anywhere]">
+      <Heading className="text-[1.625rem] leading-[1.1]">
         {href ? (
           <TextLink className="font-normal decoration-2" href={href}>
             {title}
@@ -82,9 +82,7 @@ export function PackCard({
         )}
       </Heading>
       {description ? (
-        <p className="mt-1.5 text-base leading-snug [overflow-wrap:anywhere]">
-          {description}
-        </p>
+        <p className="mt-1.5 text-base leading-snug">{description}</p>
       ) : null}
       {children}
     </article>

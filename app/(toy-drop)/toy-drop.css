@@ -32,6 +32,8 @@
   body {
     overflow-x: clip;
     font: 500 1.125rem / 1.5 var(--font-sans);
+    /* Project names and links can be one long word. */
+    overflow-wrap: break-word;
   }
 
   h1,
@@ -41,7 +43,6 @@
     font-family: var(--font-display);
     font-weight: 400;
     @apply text-balance;
-    overflow-wrap: break-word;
   }
 
   button:not(:disabled),
