@@ -1,0 +1,70 @@
+import type { SelectReviewedProject } from "@/db/schema";
+
+export interface EpisodeProject {
+  id: string;
+  name: string;
+  /** Short address to show and search, for example "orcdev/tiny-tusk". */
+  repo: string;
+  url: string;
+}
+
+export interface Episode {
+  number: number;
+  projects: EpisodeProject[];
+}
+
+const PROTOCOL_RE = /^https?:\/\//i;
+const GITHUB_RE = /^(https?:\/\/)?(www\.)?github\.com\//i;
+const TRAILING_SLASH_RE = /\/+$/;
+const SEPARATORS_RE = /[\s_-]+/g;
+
+/** Keeps the order the episodes come in, and sorts each one's projects by name. */
+export function groupByEpisode(projects: SelectReviewedProject[]): Episode[] {
+  const episodes = new Map<number, EpisodeProject[]>();
+
+  for (const { batch, githubRepoUrl, id, name } of projects) {
+    const url = PROTOCOL_RE.test(githubRepoUrl)
+      ? githubRepoUrl
+      : `https://${githubRepoUrl}`;
+    const project = { id, name, repo: shortAddress(url), url };
+    episodes.set(batch, [...(episodes.get(batch) ?? []), project]);
+  }
+
+  return [...episodes].map(([number, episodeProjects]) => ({
+    number,
+    projects: episodeProjects.sort((a, b) => a.name.localeCompare(b.name)),
+  }));
+}
+
+/** Finds projects by name or GitHub address. "Tiny tusk" also finds "tiny-tusk". */
+export function searchEpisodes(episodes: Episode[], search: string): Episode[] {
+  const wanted = simplify(shortAddress(search.trim()));
+  if (!wanted) {
+    return episodes;
+  }
+
+  return episodes
+    .map((episode) => ({
+      ...episode,
+      projects: episode.projects.filter(
+        ({ name, repo }) =>
+          simplify(name).includes(wanted) || simplify(repo).includes(wanted)
+      ),
+    }))
+    .filter((episode) => episode.projects.length > 0);
+}
+
+export function countOf(count: number, what: string): string {
+  return `${count} ${what}${count === 1 ? "" : "s"}`;
+}
+
+function shortAddress(url: string): string {
+  return url
+    .replace(GITHUB_RE, "")
+    .replace(PROTOCOL_RE, "")
+    .replace(TRAILING_SLASH_RE, "");
+}
+
+function simplify(text: string): string {
+  return text.toLowerCase().replace(SEPARATORS_RE, "");
+}
