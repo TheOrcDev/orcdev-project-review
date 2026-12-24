@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClawHandle } from "@/components/claw/claw-machine";
-import type { ClawToy, ClawWinner } from "@/components/claw/types";
+import {
+  type ClawToy,
+  type ClawWinner,
+  Refusal,
+} from "@/components/claw/types";
 import {
   getOpenPick,
   getPool,
@@ -31,7 +35,7 @@ const toNotice = (failure: { message: string; status: string }) => ({
   text: failure.message,
 });
 
-function toWinner({ isRecovered, pick }: ShownPick): ClawWinner {
+function toWinner(pick: Pick): ClawWinner {
   const { description, githubRepoUrl, id, name, xHandle } = pick.project;
   const repo = githubRepoUrl.replace(PROTOCOL_RE, "");
   const links = [{ href: `https://${repo}`, label: repo }];
@@ -41,14 +45,7 @@ function toWinner({ isRecovered, pick }: ShownPick): ClawWinner {
       label: `@${xHandle}`,
     });
   }
-  const odds = `1 of ${pick.poolSize}`;
-  return {
-    description,
-    id,
-    links,
-    name,
-    note: isRecovered ? `Recovered pick · ${odds}` : odds,
-  };
+  return { description, id, links, name, note: `1 of ${pick.poolSize}` };
 }
 
 /** Tells the server that the card was shown, until that is saved. */
@@ -119,11 +116,10 @@ export function usePicks(firstPool: readonly ClawToy[]) {
     try {
       const pick = await getOpenPick();
       if (pick && !coming.current) {
-        const recovered = { isRecovered: true, pick };
         // It replaces any other card, or an undo would hit the wrong project.
-        setShown(recovered);
+        setShown({ isRecovered: true, pick });
         requestId.current = null;
-        claw.current?.present(toWinner(recovered));
+        claw.current?.present(toWinner(pick));
       }
     } catch {
       setNotice({ text: "Could not check for an open pick. Reload the page." });
@@ -147,32 +143,36 @@ export function usePicks(firstPool: readonly ClawToy[]) {
     return () => window.removeEventListener("focus", refreshPool);
   }, [refreshPool, showOpenPick]);
 
-  async function onStart(): Promise<ClawWinner | null> {
+  async function onStart(signal: AbortSignal): Promise<ClawWinner | null> {
     setIsPicking(true);
     setNotice(null);
+    // Also after an error, too long a wait, or leaving the page halfway.
+    signal.addEventListener("abort", () => {
+      coming.current = null;
+      setIsPicking(false);
+    });
     requestId.current ??= crypto.randomUUID();
-    const result = await startPick(
-      requestId.current,
-      shown?.pick.id ?? null
-    ).catch(() => null);
+    const result = await startPick(requestId.current, shown?.pick.id ?? null);
 
-    if (result?.status === "picked") {
-      coming.current = { isRecovered: result.recovered, pick: result.pick };
-      return toWinner(coming.current);
+    if (signal.aborted) {
+      // Too late. The next press asks for the same pick again.
+      return null;
     }
-    setIsPicking(false);
-    if (!result) {
-      setNotice(NO_ANSWER);
-      throw new Error(NO_ANSWER.text);
+    if (result.status === "picked") {
+      coming.current = { isRecovered: result.recovered, pick: result.pick };
+      return toWinner(result.pick);
     }
     requestId.current = null;
     if (result.status === "empty") {
+      setIsPicking(false);
       setShown(null);
       setPool([]);
       return null;
     }
-    setNotice(toNotice(result));
-    throw new Error(result.message);
+    if (result.status === "unauthorized") {
+      setNotice(toNotice(result));
+    }
+    throw new Refusal(result.message);
   }
 
   function onReveal(winner: ClawWinner) {

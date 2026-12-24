@@ -11,3 +11,6 @@ export interface ClawWinner extends ClawToy {
   /** Small print on the card, for example "1 of 60". */
   note?: string;
 }
+
+/** Throw this from `onStart` to say why there is no pick, instead of "No answer". */
+export class Refusal extends Error {}

@@ -39,6 +39,11 @@ export function OrcMachine({ firstPool }: { firstPool: readonly ClawToy[] }) {
           onReveal={onReveal}
           onStart={onStart}
           pool={pool}
+          putBack={
+            shown
+              ? { isBusy, onClick: () => undo(shown, "put_back") }
+              : undefined
+          }
           ref={claw}
         />
       </div>
