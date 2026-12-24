@@ -16,7 +16,7 @@ export function ToyBox({
 }) {
   return (
     <div aria-hidden className={cn(styles.box, className)}>
-      <div className={styles.window}>
+      <div className="toy-window">
         <div
           className={cn(styles.toy, dropped ? styles.dropped : styles.empty)}
         >

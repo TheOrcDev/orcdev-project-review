@@ -1,5 +1,5 @@
 import { PackCard } from "../card";
-import { Section } from "../page";
+import { Section, sectionHeadingClass } from "../page";
 import { packTone } from "../tones";
 import type { ShownPick } from "./queries";
 
@@ -11,10 +11,7 @@ export function LatestPicks({ picks }: { picks: ShownPick[] }) {
   return (
     <Section aria-labelledby="picks" tone="white">
       <div className="mb-7 flex flex-wrap items-end justify-between gap-x-14 gap-y-4 md:mb-11">
-        <h2
-          className="text-[clamp(2.125rem,4.3vw,4rem)] leading-none"
-          id="picks"
-        >
+        <h2 className={sectionHeadingClass} id="picks">
           Get picked, get painted.
         </h2>
         <p className="max-w-[44ch]">

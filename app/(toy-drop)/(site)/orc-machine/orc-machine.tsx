@@ -76,10 +76,10 @@ export function OrcMachine({ firstPool }: { firstPool: readonly ClawToy[] }) {
       ) : null}
 
       <details className="rounded-[1.25rem] bg-white p-5 shadow-toy sm:px-8">
-        <summary className="font-display text-xl">Drawer</summary>
+        <summary className="font-display text-2xl">Machine tools</summary>
         <div className="mt-6 grid gap-8 md:grid-cols-3">
           <section className="flex flex-col items-start gap-3">
-            <h2 className="text-xl">Last pick</h2>
+            <h2 className="text-2xl">Last pick</h2>
             {shown ? (
               <>
                 <p className="[overflow-wrap:anywhere]">

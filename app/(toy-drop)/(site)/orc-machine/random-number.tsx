@@ -14,7 +14,7 @@ export function RandomNumber() {
 
   return (
     <form className="flex flex-col items-start gap-3" onSubmit={draw}>
-      <h2 className="text-xl">Random number</h2>
+      <h2 className="text-2xl">Random number</h2>
       <TextField
         inputMode="numeric"
         label="From 1 to"

@@ -2,7 +2,6 @@ import { and, count, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Badge } from "@/components/toy-drop/badge";
 import { Page, PageHeader } from "@/components/toy-drop/page";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { db } from "@/db/drizzle";
@@ -14,7 +13,7 @@ import {
   votingRounds,
 } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { getRoundStatus } from "../round-status";
+import { getRoundStatus, RoundBadge } from "../round-status";
 import { type VoteProject, VoteProjects } from "./vote-projects";
 
 const ADMIN_GITHUB_ID = "7549148"; // TheOrcDev
@@ -86,7 +85,7 @@ function statusText(round: SelectVotingRound, projects: VoteProject[]): string {
     return "Voting closed. Results coming soon!";
   }
   const total = projects.reduce((sum, p) => sum + (p.voteCount ?? 0), 0);
-  return `Voting closed. ${total} total ${total === 1 ? "vote" : "votes"}`;
+  return `Voting closed. ${total} ${total === 1 ? "vote" : "votes"} in total`;
 }
 
 export async function VoteBatchContent({ batch: batchStr }: { batch: string }) {
@@ -137,9 +136,11 @@ export async function VoteBatchContent({ batch: batchStr }: { batch: string }) {
     <Page>
       <PageHeader title={round.title}>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <Badge>{statusText(round, projects)}</Badge>
+          <RoundBadge status={getRoundStatus(round)}>
+            {statusText(round, projects)}
+          </RoundBadge>
           {round.livestreamUrl ? (
-            <TextLink href={round.livestreamUrl}>Watch the livestream</TextLink>
+            <TextLink href={round.livestreamUrl}>Watch the replay</TextLink>
           ) : null}
         </div>
       </PageHeader>

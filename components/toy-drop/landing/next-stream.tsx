@@ -1,25 +1,13 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { formatStreamTime, HOME_TIME_ZONE } from "../stream-time";
 
 const NO_DATE = "follow for the date";
 const SOON = "starting soon";
-const HOME_TIME_ZONE = "Europe/Berlin";
 const MAX_TIMEOUT_MS = 2_147_483_647;
 /** Timers can fire a little early, so aim just past the start. */
 const TIMER_MARGIN_MS = 50;
-
-function format(startsAt: string, timeZone?: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-    timeZone,
-    timeZoneName: "short",
-    weekday: "short",
-  }).format(new Date(startsAt));
-}
 
 /** Calls back once the start has passed, and re-arms if a timer was early. */
 function onStart(startsAt: string | null, callback: () => void): () => void {
@@ -55,13 +43,13 @@ export function NextStream({
     (callback) => onStart(startsAt, callback),
     () =>
       startsAt && Date.parse(startsAt) > Date.now()
-        ? format(startsAt)
+        ? formatStreamTime(startsAt)
         : NO_DATE,
     () => {
       if (!startsAt) {
         return NO_DATE;
       }
-      return isSoon ? SOON : format(startsAt, HOME_TIME_ZONE);
+      return isSoon ? SOON : formatStreamTime(startsAt, HOME_TIME_ZONE);
     }
   );
   const isDate = startsAt && text !== NO_DATE && text !== SOON;

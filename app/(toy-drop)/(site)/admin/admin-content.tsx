@@ -14,7 +14,7 @@ import { CreateRoundForm, type RoundSuggestion } from "./create-round-form";
 import { StreamControls } from "./stream-controls";
 
 const formatDate = (date: Date) =>
-  date.toLocaleDateString("en-US", { dateStyle: "medium" });
+  date.toLocaleDateString("en-GB", { dateStyle: "medium" });
 
 /** Fills in the form after a stream, when its episode has no round yet. */
 async function suggestRound(
@@ -75,7 +75,7 @@ export async function AdminContent() {
                       {round.title}
                     </h3>
                     <p className="text-base">
-                      Batch {round.batch}, {formatDate(round.opensAt)} to{" "}
+                      Episode {round.batch}, {formatDate(round.opensAt)} to{" "}
                       {formatDate(round.closesAt)}
                     </p>
                   </div>
