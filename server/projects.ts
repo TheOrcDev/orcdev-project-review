@@ -7,6 +7,7 @@ import {
   revalidateTag,
   unstable_cache,
 } from "next/cache";
+import type { z } from "zod";
 import { db } from "@/db/drizzle";
 import { projects, records, reviewedProjects } from "@/db/schema";
 import {
@@ -15,14 +16,14 @@ import {
   type ProjectInput,
   projectRules,
 } from "@/lib/project-rules";
-import { allowSubmission } from "@/lib/submission-limit";
+import { reserveSubmission } from "@/lib/submission-limit";
 import { countPublicPool } from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
 /** The record from before it was stored. */
 const FIRST_RECORD = 123;
-/** For the whole site, against floods. The record is 123 for a whole stream. */
-const MAX_PER_TEN_MINUTES = 60;
+/** Only stops a flood: the biggest queue ever was 123 for a whole stream. */
+const FLOOD_PER_TEN_MINUTES = 500;
 
 /** Stores the number of queued projects as the record, if it is higher. */
 function raiseRecord() {
@@ -43,38 +44,19 @@ function raiseRecord() {
   `);
 }
 
-export async function createProject(
-  input: ProjectInput
-): Promise<CreateProjectResult> {
-  // Only the fields in the rules get through, whatever the caller sends.
-  const parsed = projectRules.safeParse(input);
-  if (!parsed.success) {
-    const fields: Partial<Record<ProjectField, string>> = {};
-    for (const { message, path } of parsed.error.issues) {
-      const field = projectRules.keyof().safeParse(path[0]);
-      if (field.success) {
-        fields[field.data] ??= message;
-      }
-    }
-    return {
-      fields,
-      message: Object.values(fields)[0] ?? "Check the form and try again.",
-      ok: false,
-    };
-  }
-  if (!(await allowSubmission())) {
-    return {
-      message:
-        "You sent several projects in a short time. Try again in 10 minutes.",
-      ok: false,
-    };
-  }
-
-  const { description, githubRepoUrl, name, xHandle } = parsed.data;
-  // Older rows may lack https:// or end in a slash or .git.
+async function saveProject({
+  description,
+  githubRepoUrl,
+  name,
+  xHandle,
+}: z.output<typeof projectRules>): Promise<CreateProjectResult> {
+  // Older rows can have another spelling or a longer path, like /tree/main.
   const sameRepo = sql`regexp_replace(
-    lower(trim(${projects.githubRepoUrl})),
-    '^(https?://)?(www[.])?|([.]git)?/*$', '', 'g'
+    substring(
+      lower(trim(${projects.githubRepoUrl}))
+      from '^(?:https?://)?(?:www[.])?(github[.]com/[^/?#]+/[^/?#]+)'
+    ),
+    '[.]git$', ''
   ) = ${githubRepoUrl.replace("https://", "")}`;
 
   try {
@@ -88,12 +70,15 @@ export async function createProject(
             EXISTS (
               SELECT 1 FROM ${projects}
               WHERE ${sameRepo}
-                OR (${projects.name} = ${name} AND ${projects.resetDate} IS NULL)
+                OR (
+                  lower(${projects.name}) = lower(${name})
+                  AND ${projects.resetDate} IS NULL
+                )
             ) AS duplicate,
             (
               SELECT count(*) FROM ${projects}
               WHERE ${projects.createdAt} > now() - interval '10 minutes'
-            ) >= ${MAX_PER_TEN_MINUTES}::int AS flooded
+            ) >= ${FLOOD_PER_TEN_MINUTES}::int AS flooded
         ),
         added AS (
           INSERT INTO ${projects} (name, description, github_repo_url, x_handle)
@@ -123,11 +108,48 @@ export async function createProject(
     console.error("Saving a project failed", error);
     return { message: "The project could not be saved. Try again.", ok: false };
   }
+  return { ok: true };
+}
+
+export async function createProject(
+  input: ProjectInput
+): Promise<CreateProjectResult> {
+  // Only the fields in the rules get through, whatever the caller sends.
+  const parsed = projectRules.safeParse(input);
+  if (!parsed.success) {
+    const fields: Partial<Record<ProjectField, string>> = {};
+    for (const { message, path } of parsed.error.issues) {
+      const field = projectRules.keyof().safeParse(path[0]);
+      if (field.success) {
+        fields[field.data] ??= message;
+      }
+    }
+    return {
+      fields,
+      message: Object.values(fields)[0] ?? "Check the form and try again.",
+      ok: false,
+    };
+  }
+  const reservation = await reserveSubmission();
+  if (!reservation) {
+    return {
+      message:
+        "Many projects came from your connection in a short time. Try again in 10 minutes.",
+      ok: false,
+    };
+  }
+
+  const result = await saveProject(parsed.data);
+  if (!result.ok) {
+    // Only saved projects count.
+    reservation.release();
+    return result;
+  }
 
   revalidateTag(PROJECTS_TAG, "default");
   revalidatePath("/", "layout");
   refresh();
-  return { ok: true };
+  return result;
 }
 
 export const getProjectCount = unstable_cache(

@@ -17,8 +17,8 @@ import {
 } from "@/lib/episode-rules";
 import { EPISODES_TAG } from "@/server/episode-queries";
 
-/** A planned date older than this is a leftover, not the start of the stream. */
-const LATE_START_MS = 12 * 60 * 60 * 1000;
+/** Going live again within this time continues the same stream. */
+const SAME_STREAM_MS = 12 * 60 * 60 * 1000;
 
 const UNAUTHORIZED: EpisodeResult = {
   message: "You are signed out. Sign in again to continue.",
@@ -93,6 +93,34 @@ export async function saveEpisode(input: EpisodeInput): Promise<EpisodeResult> {
 }
 
 /**
+ * `startsAt` becomes real once a stream runs, because the landing page counts
+ * from it. A planned date still ahead is kept while live, so going back to
+ * `planned` after a slip restores it. Ending the stream then replaces it.
+ */
+function realStart(next: EpisodeStatus, date: Date) {
+  const { startsAt, status } = episodes;
+  const now = sql`${date.toISOString()}::timestamp`;
+  const recent = sql`${new Date(date.getTime() - SAME_STREAM_MS).toISOString()}::timestamp`;
+
+  if (next === "live") {
+    return sql`CASE
+      WHEN ${status} = 'live' OR ${startsAt} > ${now} THEN ${startsAt}
+      WHEN ${status} = 'ended' AND ${startsAt} >= ${recent} THEN ${startsAt}
+      ELSE ${now}
+    END`;
+  }
+  if (next === "ended") {
+    return sql`CASE
+      WHEN ${startsAt} <= ${now} THEN ${startsAt}
+      WHEN ${status} = 'live' THEN ${now}
+      -- Cancelled before it ran: it never started.
+      ELSE NULL
+    END`;
+  }
+  return sql`${startsAt}`;
+}
+
+/**
  * Go live (`live`), End stream (`ended`), or back to `planned` after a slip.
  * Adds the episode if it is new. Only one episode can be live.
  */
@@ -111,26 +139,29 @@ export async function setEpisodeStatus(
   }
 
   const next = parsedStatus.data;
-  const now = Date.now();
-  const leftover = new Date(now - LATE_START_MS).toISOString();
-  // Going live without a usable planned date means it starts now.
-  const startsAt = next === "live" ? new Date(now) : null;
+  const now = new Date();
 
   try {
-    await db
-      .insert(episodes)
-      .values({ number: parsedNumber.data, startsAt, status: next })
-      .onConflictDoUpdate({
-        set: {
-          startsAt: sql`CASE
-            WHEN ${episodes.startsAt} >= ${leftover}::timestamp THEN ${episodes.startsAt}
-            ELSE coalesce(excluded.starts_at, ${episodes.startsAt})
-          END`,
+    // Changes wait for each other. Otherwise a double click on a new episode
+    // hits the rule for one live episode before it finds its own row.
+    await db.batch([
+      db.execute(sql`SELECT pg_advisory_xact_lock(72003)`),
+      db
+        .insert(episodes)
+        .values({
+          number: parsedNumber.data,
+          startsAt: next === "live" ? now : null,
           status: next,
-          updatedAt: sql`now()`,
-        },
-        target: episodes.number,
-      });
+        })
+        .onConflictDoUpdate({
+          set: {
+            startsAt: realStart(next, now),
+            status: next,
+            updatedAt: sql`now()`,
+          },
+          target: episodes.number,
+        }),
+    ]);
   } catch (error) {
     return failure(error);
   }

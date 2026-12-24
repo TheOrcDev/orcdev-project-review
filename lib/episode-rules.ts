@@ -4,6 +4,7 @@ import { z } from "zod";
 
 const HAS_PROTOCOL = /^[a-z][a-z\d+.-]*:/i;
 const SUBDOMAIN = /^(?:www|m|mobile)\./;
+const EMPTY_PATH = /^\/*$/;
 const MAX_LINK_LENGTH = 500;
 const MAX_EPISODE = 9999;
 
@@ -18,7 +19,9 @@ function link(name: string, hosts: string[]) {
     if (
       url?.protocol !== "https:" ||
       url.username ||
-      url.pathname === "/" ||
+      url.password ||
+      url.port ||
+      EMPTY_PATH.test(url.pathname) ||
       url.href.length > MAX_LINK_LENGTH ||
       !hosts.includes(host)
     ) {
