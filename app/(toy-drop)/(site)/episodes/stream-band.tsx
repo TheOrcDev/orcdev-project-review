@@ -32,7 +32,10 @@ export async function StreamBand() {
       <p className="font-bold">
         <StreamTime iso={state.next.startsAt} />
       </p>
-      <TextLink href={streamLinks(state.next).at(0)?.url ?? CHANNEL}>
+      <TextLink
+        className={linkClass}
+        href={streamLinks(state.next).at(0)?.url ?? CHANNEL}
+      >
         Remind me on {streamLinks(state.next).at(0)?.name ?? "YouTube"}
       </TextLink>
     </Section>
@@ -40,6 +43,7 @@ export async function StreamBand() {
 }
 
 const bandClass = "flex flex-wrap items-center gap-x-8 gap-y-3 py-6 md:py-7";
+const linkClass = "inline-flex min-h-11 items-center";
 
 function LiveBand({ episode }: { episode: Episode }) {
   const [main, ...others] = streamLinks(episode);
@@ -60,7 +64,7 @@ function LiveBand({ episode }: { episode: Episode }) {
         </a>
       </Button>
       {others.map(({ name, url }) => (
-        <TextLink href={url} key={name}>
+        <TextLink className={linkClass} href={url} key={name}>
           {name}
         </TextLink>
       ))}

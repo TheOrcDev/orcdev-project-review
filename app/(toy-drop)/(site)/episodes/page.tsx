@@ -11,6 +11,7 @@ import { getReviewedProjects } from "@/server/projects";
 import { EpisodeList } from "./episode-list";
 import { EpisodeSearch } from "./episode-search";
 import { groupByEpisode } from "./episodes";
+import { HideWhileSearching } from "./hide-while-searching";
 import { mergeRecordings, type Recording } from "./recordings";
 import { StreamBand } from "./stream-band";
 
@@ -39,7 +40,9 @@ export default function EpisodesPage() {
           </ReviewedProjects>
         }
       >
-        <StreamBand />
+        <HideWhileSearching>
+          <StreamBand />
+        </HideWhileSearching>
         <ReviewedProjects>
           <Episodes />
         </ReviewedProjects>
