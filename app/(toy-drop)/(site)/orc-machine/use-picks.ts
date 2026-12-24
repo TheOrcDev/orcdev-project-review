@@ -234,6 +234,8 @@ export function usePicks(firstPool: readonly ClawToy[]) {
     setIsSaving(false);
     if (result?.status === "gone" || result?.status === "voided") {
       takeCardAway();
+      // An undone Horde pick can be drawn again.
+      router.refresh();
     }
     if (result?.status !== "voided") {
       setNotice(result ? toNotice(result) : NO_ANSWER);
@@ -255,6 +257,7 @@ export function usePicks(firstPool: readonly ClawToy[]) {
   return {
     claw,
     isBusy: isPicking || isSaving,
+    isPicking,
     keep,
     nextKind,
     notice,

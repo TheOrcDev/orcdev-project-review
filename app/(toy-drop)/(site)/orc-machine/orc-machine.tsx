@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { ClawMachine } from "@/components/claw/claw-machine";
 import { CLAW_DEFAULTS } from "@/components/claw/settings";
 import type { ClawToy } from "@/components/claw/types";
@@ -8,21 +8,23 @@ import { Button } from "@/components/toy-drop/button";
 import { Notice } from "@/components/toy-drop/notice";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { ArchiveStream } from "./archive-stream";
+import type { HordeControls } from "./horde-controls";
+import { HordeWord } from "./horde-word";
 import { RandomNumber } from "./random-number";
 import { usePicks } from "./use-picks";
 
 /** The claw with real picks, and a closed drawer with everything else. */
 export function OrcMachine({
-  children,
   firstPool,
+  horde,
 }: {
-  /** More for the drawer. */
-  children?: ReactNode;
   firstPool: readonly ClawToy[];
+  horde: HordeControls | null;
 }) {
   const {
     claw,
     isBusy,
+    isPicking,
     keep,
     nextKind,
     notice,
@@ -36,6 +38,14 @@ export function OrcMachine({
     shown,
     undo,
   } = usePicks(firstPool);
+  // Not while the claw moves: the drawer must not know more than the stream.
+  const isHordeDone = Boolean(horde?.isDrawn) && !isPicking;
+  let hordeLabel = "Make the next pick the Horde pick";
+  if (isHordeDone) {
+    hordeLabel = "Horde pick done";
+  } else if (nextKind === "horde") {
+    hordeLabel = "Make it a normal pick";
+  }
 
   return (
     <>
@@ -121,18 +131,17 @@ export function OrcMachine({
             <Button
               aria-pressed={nextKind === "horde"}
               busy={isBusy}
+              disabled={isHordeDone}
               onClick={() =>
                 setNextKind(nextKind === "horde" ? "main" : "horde")
               }
               size="sm"
               variant="secondary"
             >
-              {nextKind === "horde"
-                ? "Make it a normal pick"
-                : "Make the next pick the Horde pick"}
+              {hordeLabel}
             </Button>
           </section>
-          {children}
+          {horde ? <HordeWord {...horde} isPicking={isPicking} /> : null}
           <ArchiveStream
             isBusy={isBusy}
             onArchived={onArchived}

@@ -7,7 +7,13 @@ export const metadata: Metadata = {
   title: "The rules | OrcDev Project Review",
 };
 
-/** Placeholders: OrcDev must confirm both before this page goes live. */
+/**
+ * NOT READY TO GO LIVE. Three things are open:
+ * 1. The name of who runs this.
+ * 2. A contact address.
+ * 3. A local legal check of these rules and of the draw: prize-draw law,
+ *    countries and ages, how long entries are kept, and what Twitch and X ask.
+ */
 const RUN_BY = "[name]";
 const CONTACT = "[contact address]";
 
