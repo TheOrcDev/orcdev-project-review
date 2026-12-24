@@ -1,6 +1,6 @@
 "use server";
 
-import { and, count, desc, eq, isNull, max, sql } from "drizzle-orm";
+import { count, desc, isNull, max, sql } from "drizzle-orm";
 import {
   refresh,
   revalidatePath,
@@ -9,14 +9,7 @@ import {
 } from "next/cache";
 import type { z } from "zod";
 import { db } from "@/db/drizzle";
-import {
-  previouslySubmittedProjects,
-  projects,
-  records,
-  reviewedProjects,
-  type SelectProject,
-} from "@/db/schema";
-import { isAdmin } from "@/lib/admin";
+import { projects, records, reviewedProjects } from "@/db/schema";
 import {
   type CreateProjectResult,
   type ProjectField,
@@ -24,6 +17,7 @@ import {
   projectRules,
 } from "@/lib/project-rules";
 import { reserveSubmission } from "@/lib/submission-limit";
+import { countPublicPool } from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
 /** The record from before it was stored. */
@@ -161,57 +155,15 @@ export async function createProject(
 export const getProjectCount = unstable_cache(
   async () => {
     try {
-      const [totalProjects] = await db
-        .select({ count: count() })
-        .from(projects)
-        .where(isNull(projects.resetDate));
-
-      return totalProjects?.count ?? 0;
+      return await countPublicPool();
     } catch (error) {
       throw new Error("Failed to get project count", { cause: error });
     }
   },
   ["project-count"],
-  { tags: [PROJECTS_TAG] }
+  // Short, because a reveal becomes public by waiting, not by a refresh.
+  { revalidate: 10, tags: [PROJECTS_TAG] }
 );
-
-interface RandomProject {
-  pickedProject: SelectProject;
-  projects: SelectProject[];
-}
-
-export async function getRandomProject(): Promise<RandomProject> {
-  if (!(await isAdmin())) {
-    throw new Error("Unauthorized");
-  }
-
-  try {
-    const random10Projects = await db.query.projects.findMany({
-      limit: 10,
-      orderBy: sql`RANDOM()`,
-      where: and(isNull(projects.resetDate), isNull(projects.deletedAt)),
-    });
-
-    const pickedProject =
-      random10Projects[Math.floor(Math.random() * random10Projects.length)];
-
-    await db
-      .update(projects)
-      .set({
-        deletedAt: sql`NOW()`,
-      })
-      .where(eq(projects.id, pickedProject.id));
-
-    return {
-      pickedProject,
-      projects: random10Projects.filter(
-        (project) => project.id !== pickedProject.id
-      ),
-    };
-  } catch (error) {
-    throw new Error("Failed to get random project", { cause: error });
-  }
-}
 
 export async function getReviewedProjects() {
   try {
@@ -222,68 +174,6 @@ export async function getReviewedProjects() {
     return allReviewedProjects;
   } catch (error) {
     throw new Error("Failed to get reviewed projects", { cause: error });
-  }
-}
-
-export async function deleteAllProjectsAndAddToReviewedProjects() {
-  if (!(await isAdmin())) {
-    throw new Error("Unauthorized");
-  }
-
-  try {
-    await db.execute(sql`
-      WITH next_batch AS (
-        SELECT COALESCE(MAX(${reviewedProjects.batch}), 0) + 1 AS batch
-        FROM ${reviewedProjects}
-        WHERE ${reviewedProjects.batch} IS NOT NULL
-      ),
-      reviewed_insert AS (
-        INSERT INTO ${reviewedProjects} (
-          name,
-          github_repo_url,
-          description,
-          x_handle,
-          batch
-        )
-        SELECT
-          ${projects.name},
-          ${projects.githubRepoUrl},
-          ${projects.description},
-          ${projects.xHandle},
-          next_batch.batch
-        FROM ${projects}
-        CROSS JOIN next_batch
-        WHERE ${projects.deletedAt} IS NOT NULL
-        RETURNING ${reviewedProjects.id}
-      ),
-      previous_insert AS (
-        INSERT INTO ${previouslySubmittedProjects} (
-          name,
-          github_repo_url,
-          description,
-          x_handle
-        )
-        SELECT
-          ${projects.name},
-          ${projects.githubRepoUrl},
-          ${projects.description},
-          ${projects.xHandle}
-        FROM ${projects}
-        ON CONFLICT (github_repo_url) DO NOTHING
-        RETURNING ${previouslySubmittedProjects.id}
-      )
-      DELETE FROM ${projects}
-    `);
-
-    revalidateTag(PROJECTS_TAG, "default");
-    revalidatePath("/", "layout");
-    revalidatePath("/orc-machine");
-    revalidatePath("/reviewed-projects");
-  } catch (error) {
-    throw new Error(
-      "Failed to delete all projects and add to reviewed projects",
-      { cause: error }
-    );
   }
 }
 
