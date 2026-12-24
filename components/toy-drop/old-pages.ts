@@ -7,7 +7,6 @@ const OLD_PAGES = [
   "/admin",
   "/livestreams",
   "/login",
-  "/orc-machine",
   "/reviewed-projects",
   "/stats",
   "/submit-project",

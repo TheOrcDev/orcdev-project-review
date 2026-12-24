@@ -214,7 +214,9 @@ export class Stage {
     this.#renderer.shadowMap.autoUpdate = false;
 
     const maker = new PMREMGenerator(this.#renderer);
-    const studio = maker.fromScene(new RoomEnvironment(), 0.04);
+    const studioRoom = new RoomEnvironment();
+    const studio = maker.fromScene(studioRoom, 0.04);
+    studioRoom.dispose();
     maker.dispose();
     this.#studio = studio;
     this.#scene.background = new Color(LOOK.background);

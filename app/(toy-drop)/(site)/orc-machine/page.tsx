@@ -7,7 +7,7 @@ import { Page, PageHeader } from "@/components/toy-drop/page";
 import { Skeleton } from "@/components/toy-drop/skeleton";
 import { isAdmin } from "@/lib/admin";
 import { getPool } from "@/server/picks";
-import { OrcMachine } from "./orc-machine";
+import { OrcMachine } from "./lazy-machine";
 
 export const metadata: Metadata = { title: "The Orc Machine" };
 
