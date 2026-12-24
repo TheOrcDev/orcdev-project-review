@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
 import { Page, PageHeader } from "@/components/toy-drop/page";
 import { TextLink } from "@/components/toy-drop/text-link";
+import { pageMetadata } from "@/config/site-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   description: "How projects get picked on stream, in plain words.",
-  title: "The rules | OrcDev Project Review",
-};
+  // The front page's picture, until this page has its own.
+  picture: {
+    alt: "A red claw lifts a painted toy orc out of a box of plain ones",
+    name: "landing",
+  },
+  title: "The rules",
+});
 
 /**
  * NOT READY TO GO LIVE. Three things are open:
