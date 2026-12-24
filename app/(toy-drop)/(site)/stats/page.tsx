@@ -5,13 +5,22 @@ import { TotalProjects } from "@/components/total-projects";
 import { Button } from "@/components/toy-drop/button";
 import { Card } from "@/components/toy-drop/card";
 import { Page, PageHeader } from "@/components/toy-drop/page";
+import { pageMetadata } from "@/config/site-metadata";
 
 export const metadata: Metadata = {
+  ...pageMetadata({
+    description:
+      "How many open source projects are waiting for a live review by OrcDev.",
+    picture: {
+      alt: "A question mark above a box full of toy orcs",
+      name: "stats",
+    },
+    title: "Project stats",
+  }),
   robots: {
     follow: false,
     index: false,
   },
-  title: "Project Stats",
 };
 
 export default function StatsPage() {
@@ -32,7 +41,7 @@ export default function StatsPage() {
       </PageHeader>
 
       <Card className="text-center" tone="sky">
-        <p className="font-display text-3xl">In the queue so far</p>
+        <p className="font-display text-3xl">In the queue</p>
         <div className="toy-blister mt-6 grid min-h-72 place-items-center px-4 py-10 md:min-h-96">
           <p className="font-display text-[clamp(7rem,17vw,16rem)] leading-none">
             <Suspense fallback="0">

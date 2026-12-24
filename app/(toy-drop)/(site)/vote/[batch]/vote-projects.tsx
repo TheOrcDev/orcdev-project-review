@@ -47,6 +47,15 @@ function YourVote({ takeFocus }: { takeFocus: boolean }) {
   );
 }
 
+function VoteCount({ count }: { count: number }) {
+  return (
+    <p>
+      <span className="font-display text-4xl leading-none">{count}</span>{" "}
+      {count === 1 ? "vote" : "votes"}
+    </p>
+  );
+}
+
 interface VoteProjectsProps {
   existingVoteProjectId: string | null;
   isAdmin: boolean;
@@ -137,13 +146,10 @@ export function VoteProjects({
         <Notice className="max-w-2xl" title="Vote cast!" tone="success" />
       ) : null}
       {isOpen && !votedFor ? (
-        <Notice
-          className="max-w-2xl"
-          title="Pick your favorite project below"
-        />
+        <p className="text-xl">You have one vote. Give it to your favorite.</p>
       ) : null}
 
-      <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[84rem]:grid-cols-5">
         {projects.map((project) => {
           const isWinner = winnerId === project.id;
           const isVoted = votedFor === project.id;
@@ -154,7 +160,7 @@ export function VoteProjects({
                 className={cn("h-full", isWinner && "ring-4 ring-ink")}
                 description={project.description}
                 headingLevel="h2"
-                label={isWinner ? <Badge tone="live">Winner</Badge> : null}
+                label={isWinner ? <Badge>Winner</Badge> : null}
                 orc={project.look}
                 title={project.name}
                 tone={cardTone(project.look)}
@@ -169,13 +175,12 @@ export function VoteProjects({
                 </p>
                 <div className="mt-auto flex flex-wrap items-center gap-4 pt-5 empty:hidden">
                   {project.voteCount === null ? null : (
-                    <p>
-                      <span className="font-display text-4xl leading-none">
-                        {project.voteCount +
-                          (isVoted && !existingVoteProjectId ? 1 : 0)}
-                      </span>{" "}
-                      votes
-                    </p>
+                    <VoteCount
+                      count={
+                        project.voteCount +
+                        (isVoted && !existingVoteProjectId ? 1 : 0)
+                      }
+                    />
                   )}
                   {isVoted ? (
                     <YourVote takeFocus={!existingVoteProjectId} />
