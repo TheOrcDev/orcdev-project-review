@@ -32,7 +32,6 @@
   body {
     overflow-x: clip;
     font: 500 1.125rem / 1.5 var(--font-sans);
-    /* Project names and links can be one long word. */
     overflow-wrap: break-word;
   }
 
@@ -43,6 +42,15 @@
     font-family: var(--font-display);
     font-weight: 400;
     @apply text-balance;
+  }
+
+  /* A project name can be one long word. It must never widen a phone page. */
+  p,
+  h1,
+  h2,
+  h3,
+  h4 {
+    overflow-wrap: anywhere;
   }
 
   button:not(:disabled),
@@ -68,6 +76,7 @@
   .toy-button {
     --lift: 6px;
     --edge: #8c0c0a;
+    overflow-wrap: break-word;
     box-shadow:
       inset 0 2px 0 #ffffff80,
       inset 0 -4px 8px #0000002b,

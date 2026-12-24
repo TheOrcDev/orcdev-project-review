@@ -56,7 +56,7 @@ function FieldFrame({
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <label
-        className={hideLabel ? "sr-only" : "font-bold"}
+        className={hideLabel ? "sr-only" : "font-bold [overflow-wrap:anywhere]"}
         htmlFor={controlId}
       >
         {label}
