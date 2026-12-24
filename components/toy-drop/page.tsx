@@ -36,7 +36,7 @@ export function PageHeader({
   title: ReactNode;
 }) {
   return (
-    <header className="flex flex-col items-start gap-4">
+    <header className="flex min-w-0 flex-col items-start gap-4">
       <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] leading-[.98]">{title}</h1>
       {intro ? <p className="max-w-[44ch] text-xl">{intro}</p> : null}
       {children}
