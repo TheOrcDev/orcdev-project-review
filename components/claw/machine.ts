@@ -2,6 +2,7 @@
 import { buttonState } from "./button-state";
 import type { Pace, Room, SoundSet } from "./settings";
 import {
+  type AskForWinner,
   type Beat,
   CALM_CUT,
   longCut,
@@ -25,6 +26,7 @@ export interface MachineView {
   isMuted: boolean;
   /** "plain" is the version without 3D. */
   picture: "3d" | "loading" | "plain";
+  refusal: string;
   state: ShowState;
   /** 0 to 100. */
   volume: number;
@@ -34,6 +36,7 @@ export interface MachineView {
 export const FIRST_VIEW: MachineView = {
   isMuted: false,
   picture: "loading",
+  refusal: "",
   state: "idle",
   volume: 85,
   winner: null,
@@ -50,7 +53,7 @@ interface Handlers {
   onChange: (view: MachineView) => void;
   onDone: (winner: ClawWinner) => void;
   onReveal: (winner: ClawWinner) => void;
-  onStart: () => Promise<ClawWinner>;
+  onStart: AskForWinner;
 }
 
 const STORAGE_KEY = "orc-machine-sound";
@@ -95,6 +98,8 @@ export class Machine {
   readonly #listeners = new AbortController();
   readonly #observers: { disconnect: () => void }[] = [];
   #picks = 0;
+  /** Shown as soon as the picture is there. */
+  #early: ClawWinner | null = null;
   readonly #reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   #restTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #room: Room;
@@ -198,7 +203,17 @@ export class Machine {
   }
 
   dismiss() {
+    this.#early = null;
     this.#show.dismiss();
+  }
+
+  /** Opens the card at once: no claw, no sound, no `onReveal`. */
+  present(winner: ClawWinner) {
+    if (this.#view.picture === "loading") {
+      this.#early = winner;
+    } else {
+      this.#show.present(winner);
+    }
   }
 
   setMuted(isMuted: boolean) {
@@ -239,12 +254,21 @@ export class Machine {
         this.#handlers.onDone(event.winner);
         this.#stage?.sync(this.#settings.pool);
         break;
+      case "present":
+        this.#stage?.setWinner(event.winner.id);
+        this.#stage?.reveal(true);
+        break;
+      case "empty":
+        this.#sound.cut();
+        this.#stage?.sync(this.#settings.pool);
+        break;
       case "error":
         this.#sound.cut();
         this.#sound.error();
         break;
       default:
         this.#change({
+          refusal: this.#show.refusal,
           state: this.#show.state,
           winner: this.#show.state === "reveal" ? this.#show.winner : null,
         });
@@ -301,7 +325,10 @@ export class Machine {
     if (state === "running") {
       this.#stage?.setCounter("•••", "PICKING");
     } else if (state === "error") {
-      this.#stage?.setCounter("RETRY", "NO ANSWER");
+      this.#stage?.setCounter(
+        "RETRY",
+        this.#show.refusal ? "NO PICK" : "NO ANSWER"
+      );
     } else {
       this.#stage?.setCounter(String(count), "IN THE BOX");
     }
@@ -348,6 +375,7 @@ export class Machine {
     this.#label();
     this.#resize();
     this.#change({ picture: "3d" });
+    this.#showEarly();
     // Text in the picture is drawn again once the font is there.
     document.fonts
       .load(`40px ${display}`)
@@ -360,6 +388,15 @@ export class Machine {
     if (!this.#isClosed) {
       this.#dropPicture();
       this.#change({ picture: "plain" });
+      this.#showEarly();
+    }
+  }
+
+  #showEarly() {
+    const winner = this.#early;
+    this.#early = null;
+    if (winner) {
+      this.#show.present(winner);
     }
   }
 

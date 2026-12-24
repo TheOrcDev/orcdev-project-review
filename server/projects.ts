@@ -20,25 +20,17 @@ import {
 import { db } from "@/db/drizzle";
 import {
   type InsertProject,
-  previouslySubmittedProjects,
   projects,
   records,
   reviewedProjects,
   type SelectProject,
 } from "@/db/schema";
-import { isAdmin } from "@/lib/admin";
+import { countPublicPool } from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
+/** The record from before it was stored. */
+const FIRST_RECORD = 123;
 const TRAILING_SLASH_RE = /\/+$/;
-
-export async function getProjects() {
-  try {
-    const allProjects = await db.query.projects.findMany();
-    return allProjects;
-  } catch (error) {
-    throw new Error("Failed to get projects", { cause: error });
-  }
-}
 
 const X_URL_RE = /^https?:\/\/(www\.)?(x|twitter)\.com\//i;
 const LEADING_AT_RE = /^@/;
@@ -66,6 +58,25 @@ function normalizeXHandle(raw?: string | null): string | null {
   return handle || null;
 }
 
+/** Stores the number of queued projects as the record, if it is higher. */
+function raiseRecord() {
+  return db.execute(sql`
+    WITH queue AS (
+      SELECT count(*)::int AS total FROM ${projects}
+      WHERE ${projects.resetDate} IS NULL
+    ),
+    raised AS (
+      UPDATE ${records}
+      SET highest_project_count = queue.total, updated_at = now()
+      FROM queue
+      WHERE ${records.highestProjectCount} < queue.total
+    )
+    INSERT INTO ${records} (highest_project_count)
+    SELECT greatest(queue.total, ${FIRST_RECORD}::int) FROM queue
+    WHERE NOT EXISTS (SELECT 1 FROM ${records})
+  `);
+}
+
 export async function createProject(
   project: InsertProject
 ): Promise<string | SelectProject> {
@@ -86,35 +97,20 @@ export async function createProject(
   }
 
   try {
-    const [newProject] = await db
-      .insert(projects)
-      .values({
-        ...project,
-        githubRepoUrl: normalizedUrl,
-        xHandle: normalizeXHandle(project.xHandle),
-      })
-      .returning();
-
-    // Check if current count beats the record
-    const [currentCount] = await db
-      .select({ count: count() })
-      .from(projects)
-      .where(isNull(projects.resetDate));
-
-    const currentTotal = currentCount?.count ?? 0;
-    const [record] = await db.select().from(records).limit(1);
-
-    if (!record) {
-      await db.insert(records).values({ highestProjectCount: currentTotal });
-    } else if (currentTotal > record.highestProjectCount) {
-      await db
-        .update(records)
-        .set({
-          highestProjectCount: currentTotal,
-          updatedAt: sql`NOW()`,
+    // One transaction. Submissions wait for each other, so each one counts all
+    // earlier ones and the record cannot miss any.
+    const [, [newProject]] = await db.batch([
+      db.execute(sql`SELECT pg_advisory_xact_lock(72002)`),
+      db
+        .insert(projects)
+        .values({
+          ...project,
+          githubRepoUrl: normalizedUrl,
+          xHandle: normalizeXHandle(project.xHandle),
         })
-        .where(eq(records.id, record.id));
-    }
+        .returning(),
+      raiseRecord(),
+    ]);
 
     revalidateTag(PROJECTS_TAG, "default");
     revalidatePath("/", "layout");
@@ -128,57 +124,15 @@ export async function createProject(
 export const getProjectCount = unstable_cache(
   async () => {
     try {
-      const [totalProjects] = await db
-        .select({ count: count() })
-        .from(projects)
-        .where(isNull(projects.resetDate));
-
-      return totalProjects?.count ?? 0;
+      return await countPublicPool();
     } catch (error) {
       throw new Error("Failed to get project count", { cause: error });
     }
   },
   ["project-count"],
-  { tags: [PROJECTS_TAG] }
+  // Short, because a reveal becomes public by waiting, not by a refresh.
+  { revalidate: 10, tags: [PROJECTS_TAG] }
 );
-
-interface RandomProject {
-  pickedProject: SelectProject;
-  projects: SelectProject[];
-}
-
-export async function getRandomProject(): Promise<RandomProject> {
-  if (!(await isAdmin())) {
-    throw new Error("Unauthorized");
-  }
-
-  try {
-    const random10Projects = await db.query.projects.findMany({
-      limit: 10,
-      orderBy: sql`RANDOM()`,
-      where: and(isNull(projects.resetDate), isNull(projects.deletedAt)),
-    });
-
-    const pickedProject =
-      random10Projects[Math.floor(Math.random() * random10Projects.length)];
-
-    await db
-      .update(projects)
-      .set({
-        deletedAt: sql`NOW()`,
-      })
-      .where(eq(projects.id, pickedProject.id));
-
-    return {
-      pickedProject,
-      projects: random10Projects.filter(
-        (project) => project.id !== pickedProject.id
-      ),
-    };
-  } catch (error) {
-    throw new Error("Failed to get random project", { cause: error });
-  }
-}
 
 export async function getReviewedProjects() {
   try {
@@ -192,93 +146,22 @@ export async function getReviewedProjects() {
   }
 }
 
-export async function deleteAllProjectsAndAddToReviewedProjects() {
-  if (!(await isAdmin())) {
-    throw new Error("Unauthorized");
-  }
-
-  try {
-    await db.execute(sql`
-      WITH next_batch AS (
-        SELECT COALESCE(MAX(${reviewedProjects.batch}), 0) + 1 AS batch
-        FROM ${reviewedProjects}
-        WHERE ${reviewedProjects.batch} IS NOT NULL
-      ),
-      reviewed_insert AS (
-        INSERT INTO ${reviewedProjects} (
-          name,
-          github_repo_url,
-          description,
-          x_handle,
-          batch
-        )
-        SELECT
-          ${projects.name},
-          ${projects.githubRepoUrl},
-          ${projects.description},
-          ${projects.xHandle},
-          next_batch.batch
-        FROM ${projects}
-        CROSS JOIN next_batch
-        WHERE ${projects.deletedAt} IS NOT NULL
-        RETURNING ${reviewedProjects.id}
-      ),
-      previous_insert AS (
-        INSERT INTO ${previouslySubmittedProjects} (
-          name,
-          github_repo_url,
-          description,
-          x_handle
-        )
-        SELECT
-          ${projects.name},
-          ${projects.githubRepoUrl},
-          ${projects.description},
-          ${projects.xHandle}
-        FROM ${projects}
-        ON CONFLICT (github_repo_url) DO NOTHING
-        RETURNING ${previouslySubmittedProjects.id}
-      )
-      DELETE FROM ${projects}
-    `);
-
-    revalidateTag(PROJECTS_TAG, "default");
-    revalidatePath("/", "layout");
-    revalidatePath("/orc-machine");
-    revalidatePath("/reviewed-projects");
-  } catch (error) {
-    throw new Error(
-      "Failed to delete all projects and add to reviewed projects",
-      { cause: error }
-    );
-  }
-}
-
+/** Only reads: it runs on every page. `createProject` stores the record. */
 export async function getRecord() {
   try {
-    const [currentCount] = await db
-      .select({ count: count() })
-      .from(projects)
-      .where(isNull(projects.resetDate));
+    const [[queue], [record]] = await Promise.all([
+      db
+        .select({ count: count() })
+        .from(projects)
+        .where(isNull(projects.resetDate)),
+      db.select({ highest: max(records.highestProjectCount) }).from(records),
+    ]);
+    const current = queue?.count ?? 0;
 
-    const current = currentCount?.count ?? 0;
-    const [record] = await db.select().from(records).limit(1);
-
-    // Auto-seed record if it doesn't exist
-    if (!record) {
-      await db.insert(records).values({ highestProjectCount: 123 });
-      return { current, highest: 123 };
-    }
-
-    if (current > record.highestProjectCount) {
-      await db
-        .update(records)
-        .set({ highestProjectCount: current, updatedAt: sql`NOW()` })
-        .where(eq(records.id, record.id));
-      return { current, highest: current };
-    }
-
-    return { current, highest: record.highestProjectCount };
+    return {
+      current,
+      highest: Math.max(record?.highest ?? FIRST_RECORD, current),
+    };
   } catch {
     return { current: 0, highest: 0 };
   }
