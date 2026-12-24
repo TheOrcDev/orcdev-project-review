@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
-import { prefetchFor } from "./old-pages";
 
 const EXTERNAL_RE = /^https?:/;
 
@@ -22,7 +21,6 @@ export function TextLink({
         className
       )}
       href={href}
-      prefetch={prefetchFor(href)}
       {...external}
       {...props}
     />

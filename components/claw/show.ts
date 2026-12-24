@@ -76,8 +76,8 @@ export type ShowState = "error" | "idle" | "reveal" | "running";
 export type ShowEvent =
   | { beat: Beat; seconds: number; type: "beat" }
   | { skipped: boolean; type: "reveal"; winner: ClawWinner }
-  | { type: "done"; winner: ClawWinner }
-  | { type: "error" | "skip" | "state" };
+  | { type: "done" | "present"; winner: ClawWinner }
+  | { type: "empty" | "error" | "skip" | "state" };
 
 function withTimeout<T>(answer: Promise<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -97,7 +97,7 @@ export class Show {
   state: ShowState = "idle";
   winner: ClawWinner | null = null;
 
-  readonly #askForWinner: () => Promise<ClawWinner>;
+  readonly #askForWinner: () => Promise<ClawWinner | null>;
   #cut: Cut = [];
   readonly #emit: (event: ShowEvent) => void;
   #index = 0;
@@ -107,7 +107,7 @@ export class Show {
   #time = 0;
 
   constructor(
-    askForWinner: () => Promise<ClawWinner>,
+    askForWinner: () => Promise<ClawWinner | null>,
     emit: (event: ShowEvent) => void
   ) {
     this.isWaiting = false;
@@ -158,12 +158,28 @@ export class Show {
 
   dismiss() {
     const { winner } = this;
+    if (this.state === "error") {
+      this.#setState("idle");
+      this.#emit({ type: "empty" });
+    }
     if (this.state !== "reveal" || !winner) {
       return;
     }
     this.winner = null;
     this.#setState("idle");
     this.#emit({ type: "done", winner });
+  }
+
+  /** Shows a card without a pick, for a winner that was drawn earlier. */
+  present(winner: ClawWinner) {
+    if (this.state === "running") {
+      return;
+    }
+    this.dismiss();
+    this.winner = winner;
+    this.#shownAt = performance.now();
+    this.#setState("reveal");
+    this.#emit({ type: "present", winner });
   }
 
   /** Ignores an answer that is still on its way. */
@@ -192,11 +208,18 @@ export class Show {
   async #ask(run: number) {
     try {
       const winner = await withTimeout(this.#askForWinner());
-      if (run === this.#run) {
-        this.winner = winner;
-        if (this.#isSkipping) {
-          this.#revealWhenKnown();
-        }
+      if (run !== this.#run) {
+        return;
+      }
+      if (!winner) {
+        this.beat = null;
+        this.#setState("idle");
+        this.#emit({ type: "empty" });
+        return;
+      }
+      this.winner = winner;
+      if (this.#isSkipping) {
+        this.#revealWhenKnown();
       }
     } catch {
       if (run === this.#run) {
