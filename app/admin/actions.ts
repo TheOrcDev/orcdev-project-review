@@ -10,10 +10,7 @@ const DEFAULT_DURATION_DAYS = 7;
 const URL_PROTOCOL_REGEX = /^https?:\/\//i;
 
 export type CreateRoundField =
-  | "batch"
-  | "durationDays"
-  | "livestreamUrl"
-  | "title";
+  "batch" | "durationDays" | "livestreamUrl" | "title";
 
 export interface CreateRoundState {
   error?: string;

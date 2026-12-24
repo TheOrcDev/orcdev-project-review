@@ -12,13 +12,27 @@
       "!hooks/use-mobile.ts",
       "!lib/utils.ts",
       "!.source",
-      "!app/retro-globals.css"
+      "!app/retro-globals.css",
+      "!README.md",
+      "!pnpm-workspace.yaml"
     ]
   },
   "linter": {
     "rules": {
+      "nursery": {
+        "useTailwindSortedClasses": "off"
+      },
       "performance": {
         "noJsxPropsBind": "off"
+      },
+      "style": {
+        "useImportType": {
+          "level": "error",
+          "options": { "style": "auto" }
+        },
+        "useNamedCaptureGroup": "off",
+        "useReduceTypeParameter": "off",
+        "useUnicodeRegex": "off"
       },
       "suspicious": {
         "noLeakedRender": "off"
