@@ -56,6 +56,12 @@ export function EpisodeList({ episodes }: { episodes: Episode[] }) {
       ?.focus({ preventScroll: true });
   }
 
+  function clearSearch() {
+    setSearch(null);
+    // The button goes away with the search, so focus moves to the search box.
+    document.querySelector<HTMLElement>("input[type=search]")?.focus();
+  }
+
   return (
     <>
       <p className="mt-3 text-xl" role="status">
@@ -82,7 +88,7 @@ export function EpisodeList({ episodes }: { episodes: Episode[] }) {
             can still go in the box.
           </p>
           <div className="mt-3 mb-1 flex flex-wrap gap-4">
-            <Button onClick={() => setSearch(null)} variant="secondary">
+            <Button onClick={clearSearch} variant="secondary">
               Clear search
             </Button>
             <Button asChild>
