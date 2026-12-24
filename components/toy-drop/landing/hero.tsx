@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Badge } from "../badge";
 import { Button } from "../button";
+import { prefetchFor } from "../old-pages";
 import { TextLink } from "../text-link";
 import { ClawWindow } from "./claw-window";
 
@@ -22,7 +23,12 @@ export function Hero({ waiting }: { waiting: number }) {
             className="md:max-lg:px-5 md:max-lg:text-xl"
             size="lg"
           >
-            <Link href="/submit-project">Submit your project</Link>
+            <Link
+              href="/submit-project"
+              prefetch={prefetchFor("/submit-project")}
+            >
+              Submit your project
+            </Link>
           </Button>
           <TextLink href="https://youtube.com/@orcdev">
             Follow on YouTube
