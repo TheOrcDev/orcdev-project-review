@@ -15,6 +15,6 @@ New pages go in `app/(toy-drop)/(site)/` (with header and footer) or straight in
 | `orc-picture`, `tones`                | `<OrcPicture orc={index} />`; `packTone(index)` for a row of cards                                                                     |
 | `nav`                                 | Every menu link, for the header, phone menu and footer                                                                                 |
 
-Tones: `box` (yellow), `sky`, `coral`, `leaf`, `white`, `studio`, `ink`. Each sets background and text together. White text belongs on red or ink only.
+Tones: `box` (yellow), `blue`, `sky` (light blue), `coral`, `leaf`, `white`, `studio`, `ink`. Each sets background and text together. White text belongs on red or ink only.
 
 Tailwind's own colours are switched off. Use `ink`, `box`, `sky`, `sky-light`, `leaf`, `leaf-light`, `coral`, `red`, `red-dark`, `studio`, `wood` and `white`, with `font-display` for headings.
