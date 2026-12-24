@@ -1,10 +1,19 @@
 import type { Metadata } from "next";
 
+const LIVE_ADDRESS = "https://review.orcdev.com";
+
+/** A preview shares its own pictures; everything else the live ones. */
+const address =
+  process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : LIVE_ADDRESS;
+
 /** Shared by both root layouts, so titles and sharing pictures stay the same. */
 export const siteMetadata: Metadata = {
   authors: [{ name: "OrcDev" }],
   description:
     "Submit your project for live code reviews by OrcDev. Get actionable feedback on code quality, architecture, and UX.",
+  metadataBase: new URL(address),
   openGraph: {
     description:
       "Submit your project for live code reviews by OrcDev. Get actionable feedback on code quality, architecture, and UX.",
