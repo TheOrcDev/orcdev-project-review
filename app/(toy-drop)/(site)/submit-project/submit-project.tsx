@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import { flushSync } from "react-dom";
 import { PageHeader } from "@/components/toy-drop/page";
 import { Skeleton } from "@/components/toy-drop/skeleton";
 import { SubmitProjectForm } from "./submit-project-form";
@@ -10,8 +11,19 @@ import { ToyBox } from "./toy-box";
 export function SubmitProject() {
   const [submittedName, setSubmittedName] = useState<string>();
 
+  function submitAnother() {
+    // The form has to be on the page before its first field can get focus.
+    flushSync(() => setSubmittedName(undefined));
+    window.scrollTo({ behavior: "instant", top: 0 });
+    document
+      .querySelector<HTMLInputElement>('form input[name="name"]')
+      ?.focus();
+  }
+
   if (submittedName) {
-    return <SubmitSuccess name={submittedName} />;
+    return (
+      <SubmitSuccess name={submittedName} onSubmitAnother={submitAnother} />
+    );
   }
 
   return (
