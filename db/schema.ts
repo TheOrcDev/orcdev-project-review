@@ -187,6 +187,33 @@ export const picks = pgTable(
   ]
 );
 
+// ─── Episodes ───────────────────────────────────────────────────
+
+/** The one place for stream details. Same number as `batch` elsewhere. */
+export const episodes = pgTable(
+  "episodes",
+  {
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    number: integer("number").primaryKey(),
+    // Empty until a date is set, and for old episodes without one.
+    startsAt: timestamp("starts_at"),
+    status: text("status", { enum: ["planned", "live", "ended"] })
+      .default("planned")
+      .notNull(),
+    twitchUrl: text("twitch_url"),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    xUrl: text("x_url"),
+    youtubeUrl: text("youtube_url"),
+  },
+  (t) => [
+    // At most one episode may be live.
+    uniqueIndex("episodes_one_live")
+      .on(sql`(true)`)
+      .where(sql`${t.status} = 'live'`),
+    check("episodes_status", sql`${t.status} IN ('planned', 'live', 'ended')`),
+  ]
+);
+
 // ─── Types ──────────────────────────────────────────────────────
 
 export type SelectProject = typeof projects.$inferSelect;
@@ -196,9 +223,11 @@ export type InsertReviewedProject = typeof reviewedProjects.$inferInsert;
 export type SelectVotingRound = typeof votingRounds.$inferSelect;
 export type SelectVote = typeof votes.$inferSelect;
 export type SelectPick = typeof picks.$inferSelect;
+export type SelectEpisode = typeof episodes.$inferSelect;
 
 export const schema = {
   accounts,
+  episodes,
   picks,
   previouslySubmittedProjects,
   projects,
