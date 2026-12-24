@@ -28,6 +28,8 @@ import {
 import { countPublicPool } from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
+/** The record from before it was stored. */
+const FIRST_RECORD = 123;
 const TRAILING_SLASH_RE = /\/+$/;
 
 export async function getProjects() {
@@ -65,6 +67,25 @@ function normalizeXHandle(raw?: string | null): string | null {
   return handle || null;
 }
 
+/** Stores the number of queued projects as the record, if it is higher. */
+function raiseRecord() {
+  return db.execute(sql`
+    WITH queue AS (
+      SELECT count(*)::int AS total FROM ${projects}
+      WHERE ${projects.resetDate} IS NULL
+    ),
+    raised AS (
+      UPDATE ${records}
+      SET highest_project_count = queue.total, updated_at = now()
+      FROM queue
+      WHERE ${records.highestProjectCount} < queue.total
+    )
+    INSERT INTO ${records} (highest_project_count)
+    SELECT greatest(queue.total, ${FIRST_RECORD}::int) FROM queue
+    WHERE NOT EXISTS (SELECT 1 FROM ${records})
+  `);
+}
+
 export async function createProject(
   project: InsertProject
 ): Promise<string | SelectProject> {
@@ -85,35 +106,20 @@ export async function createProject(
   }
 
   try {
-    const [newProject] = await db
-      .insert(projects)
-      .values({
-        ...project,
-        githubRepoUrl: normalizedUrl,
-        xHandle: normalizeXHandle(project.xHandle),
-      })
-      .returning();
-
-    // Check if current count beats the record
-    const [currentCount] = await db
-      .select({ count: count() })
-      .from(projects)
-      .where(isNull(projects.resetDate));
-
-    const currentTotal = currentCount?.count ?? 0;
-    const [record] = await db.select().from(records).limit(1);
-
-    if (!record) {
-      await db.insert(records).values({ highestProjectCount: currentTotal });
-    } else if (currentTotal > record.highestProjectCount) {
-      await db
-        .update(records)
-        .set({
-          highestProjectCount: currentTotal,
-          updatedAt: sql`NOW()`,
+    // One transaction. Submissions wait for each other, so each one counts all
+    // earlier ones and the record cannot miss any.
+    const [, [newProject]] = await db.batch([
+      db.execute(sql`SELECT pg_advisory_xact_lock(72002)`),
+      db
+        .insert(projects)
+        .values({
+          ...project,
+          githubRepoUrl: normalizedUrl,
+          xHandle: normalizeXHandle(project.xHandle),
         })
-        .where(eq(records.id, record.id));
-    }
+        .returning(),
+      raiseRecord(),
+    ]);
 
     revalidateTag(PROJECTS_TAG, "default");
     revalidatePath("/", "layout");
@@ -149,31 +155,22 @@ export async function getReviewedProjects() {
   }
 }
 
+/** Only reads: it runs on every page. `createProject` stores the record. */
 export async function getRecord() {
   try {
-    const [currentCount] = await db
-      .select({ count: count() })
-      .from(projects)
-      .where(isNull(projects.resetDate));
+    const [[queue], [record]] = await Promise.all([
+      db
+        .select({ count: count() })
+        .from(projects)
+        .where(isNull(projects.resetDate)),
+      db.select({ highest: max(records.highestProjectCount) }).from(records),
+    ]);
+    const current = queue?.count ?? 0;
 
-    const current = currentCount?.count ?? 0;
-    const [record] = await db.select().from(records).limit(1);
-
-    // Auto-seed record if it doesn't exist
-    if (!record) {
-      await db.insert(records).values({ highestProjectCount: 123 });
-      return { current, highest: 123 };
-    }
-
-    if (current > record.highestProjectCount) {
-      await db
-        .update(records)
-        .set({ highestProjectCount: current, updatedAt: sql`NOW()` })
-        .where(eq(records.id, record.id));
-      return { current, highest: current };
-    }
-
-    return { current, highest: record.highestProjectCount };
+    return {
+      current,
+      highest: Math.max(record?.highest ?? FIRST_RECORD, current),
+    };
   } catch {
     return { current: 0, highest: 0 };
   }
