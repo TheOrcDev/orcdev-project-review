@@ -54,9 +54,17 @@ export function NextStream({
   );
   const isDate = startsAt && text !== NO_DATE && text !== SOON;
 
+  // A browser may name a month or time zone differently than the server does.
   return (
     <span>
-      Next stream: {isDate ? <time dateTime={startsAt}>{text}</time> : text}
+      Next stream:{" "}
+      {isDate ? (
+        <time dateTime={startsAt} suppressHydrationWarning>
+          {text}
+        </time>
+      ) : (
+        text
+      )}
     </span>
   );
 }
