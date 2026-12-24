@@ -6,10 +6,13 @@ import { PageHeader, Section } from "@/components/toy-drop/page";
 import { Skeleton } from "@/components/toy-drop/skeleton";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { livestreams } from "@/config/livestreams";
+import { getEpisodes } from "@/server/episode-queries";
 import { getReviewedProjects } from "@/server/projects";
 import { EpisodeList } from "./episode-list";
 import { EpisodeSearch } from "./episode-search";
 import { groupByEpisode } from "./episodes";
+import { mergeRecordings, type Recording } from "./recordings";
+import { StreamBand } from "./stream-band";
 
 export default function EpisodesPage() {
   return (
@@ -27,6 +30,10 @@ export default function EpisodesPage() {
           </Suspense>
         </div>
       </Section>
+
+      <Suspense fallback={null}>
+        <StreamBand />
+      </Suspense>
 
       <Section
         aria-labelledby="reviewed-projects"
@@ -46,30 +53,48 @@ export default function EpisodesPage() {
           Livestreams
         </h2>
         <p className="mt-3 text-xl">Every recording, newest first.</p>
-        <ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
-          {livestreams.map(({ date, url }) => (
-            <li key={url}>
-              <TextLink
-                className="flex h-full flex-col gap-1.5 rounded-2xl bg-white px-4 py-3.5 no-underline shadow-toy hover:underline"
-                href={url}
-              >
-                <span className="font-display font-normal text-[1.1875rem] leading-tight">
-                  {date.slice(0, -5)}
-                </span>{" "}
-                <span className="flex items-center gap-2 text-base">
-                  <Play aria-hidden className="size-4 fill-red text-red" />
-                  {date.slice(-4)}
-                </span>
-              </TextLink>
-            </li>
-          ))}
-        </ul>
+        <Suspense fallback={<Recordings recordings={livestreams} />}>
+          <AllRecordings />
+        </Suspense>
       </Section>
     </main>
   );
 }
 
 const headingClass = "text-[clamp(2.125rem,4.3vw,3.5rem)] leading-none";
+
+/** The hand-edited list, plus every ended stream stored with its video. */
+async function AllRecordings() {
+  await connection();
+  const stored = await getEpisodes().catch((error) => {
+    console.error(error);
+    return [];
+  });
+  return <Recordings recordings={mergeRecordings(livestreams, stored)} />;
+}
+
+function Recordings({ recordings }: { recordings: Recording[] }) {
+  return (
+    <ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+      {recordings.map(({ date, url }) => (
+        <li key={url}>
+          <TextLink
+            className="flex h-full flex-col gap-1.5 rounded-2xl bg-white px-4 py-3.5 no-underline shadow-toy hover:underline"
+            href={url}
+          >
+            <span className="font-display font-normal text-[1.1875rem] leading-tight">
+              {date.slice(0, -5)}
+            </span>{" "}
+            <span className="flex items-center gap-2 text-base">
+              <Play aria-hidden className="size-4 fill-red text-red" />
+              {date.slice(-4)}
+            </span>
+          </TextLink>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 async function Episodes() {
   const episodes = await loadEpisodes();
@@ -96,7 +121,12 @@ async function loadEpisodes() {
   // Never during the build, so a cut-off query there is not caught as a failure.
   await connection();
   try {
-    return groupByEpisode(await getReviewedProjects());
+    const [projects, streams] = await Promise.all([
+      getReviewedProjects(),
+      // Without stream details the boxes only miss their watch link.
+      getEpisodes().catch(() => []),
+    ]);
+    return groupByEpisode(projects, streams);
   } catch (error) {
     console.error(error);
     return null;

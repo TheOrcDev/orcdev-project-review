@@ -1,0 +1,70 @@
+import type { Episode as StreamEpisode } from "@/server/episode-queries";
+
+export interface Recording {
+  /** Like "3rd March 2026". */
+  date: string;
+  url: string;
+}
+
+const VIDEO_ID_RE = /(?:\/live\/|[?&]v=|youtu\.be\/)([\w-]+)/;
+const ORDINAL_RE = /^(\d+)\w+/;
+
+/** Where to watch an episode, best place first. */
+export function streamLinks(
+  episode: Pick<StreamEpisode, "twitchUrl" | "xUrl" | "youtubeUrl">
+) {
+  return [
+    { name: "YouTube", url: episode.youtubeUrl },
+    { name: "Twitch", url: episode.twitchUrl },
+    { name: "X", url: episode.xUrl },
+  ].flatMap(({ name, url }) => (url ? [{ name, url }] : []));
+}
+
+/** Adds stored recordings to the hand-edited list, each video once. */
+export function mergeRecordings(
+  byHand: Recording[],
+  stored: StreamEpisode[]
+): Recording[] {
+  const known = new Set(byHand.map(({ url }) => videoId(url)));
+  const added = stored.flatMap(({ startsAt, status, youtubeUrl }) =>
+    status === "ended" &&
+    startsAt &&
+    youtubeUrl &&
+    !known.has(videoId(youtubeUrl))
+      ? [{ date: longDate(new Date(startsAt)), url: youtubeUrl }]
+      : []
+  );
+
+  return added.length === 0
+    ? byHand
+    : [...byHand, ...added].sort((a, b) => time(b.date) - time(a.date));
+}
+
+function videoId(url: string): string {
+  return VIDEO_ID_RE.exec(url)?.[1] ?? url;
+}
+
+function time(date: string): number {
+  return Date.parse(`${date.replace(ORDINAL_RE, "$1")} UTC`);
+}
+
+function longDate(date: Date): string {
+  const day = date.getUTCDate();
+  const month = date.toLocaleString("en-US", {
+    month: "long",
+    timeZone: "UTC",
+  });
+  return `${day}${ordinal(day)} ${month} ${date.getUTCFullYear()}`;
+}
+
+function ordinal(day: number): string {
+  const rule = new Intl.PluralRules("en", { type: "ordinal" }).select(day);
+  return {
+    few: "rd",
+    many: "th",
+    one: "st",
+    other: "th",
+    two: "nd",
+    zero: "th",
+  }[rule];
+}
