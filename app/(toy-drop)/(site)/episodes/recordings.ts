@@ -26,14 +26,17 @@ export function mergeRecordings(
   stored: StreamEpisode[]
 ): Recording[] {
   const known = new Set(byHand.map(({ url }) => videoId(url)));
-  const added = stored.flatMap(({ startsAt, status, youtubeUrl }) =>
-    status === "ended" &&
-    startsAt &&
-    youtubeUrl &&
-    !known.has(videoId(youtubeUrl))
-      ? [{ date: longDate(new Date(startsAt)), url: youtubeUrl }]
-      : []
-  );
+  const added: Recording[] = [];
+  for (const { startsAt, status, youtubeUrl } of stored) {
+    if (status !== "ended" || !startsAt || !youtubeUrl) {
+      continue;
+    }
+    const id = videoId(youtubeUrl);
+    if (!known.has(id)) {
+      known.add(id);
+      added.push({ date: longDate(new Date(startsAt)), url: youtubeUrl });
+    }
+  }
 
   return added.length === 0
     ? byHand
