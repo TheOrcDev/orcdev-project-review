@@ -5,13 +5,22 @@ import { TotalProjects } from "@/components/total-projects";
 import { Button } from "@/components/toy-drop/button";
 import { Card } from "@/components/toy-drop/card";
 import { Page, PageHeader } from "@/components/toy-drop/page";
+import { pageMetadata } from "@/config/site-metadata";
 
 export const metadata: Metadata = {
+  ...pageMetadata({
+    description:
+      "How many open source projects are waiting for a live review by OrcDev.",
+    picture: {
+      alt: "A question mark above a box full of toy orcs",
+      name: "stats",
+    },
+    title: "Project stats",
+  }),
   robots: {
     follow: false,
     index: false,
   },
-  title: "Project Stats",
 };
 
 export default function StatsPage() {

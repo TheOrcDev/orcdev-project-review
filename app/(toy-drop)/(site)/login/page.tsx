@@ -2,7 +2,15 @@ import { Suspense } from "react";
 import { Card } from "@/components/toy-drop/card";
 import { OrcPicture } from "@/components/toy-drop/orc-picture";
 import { Page, PageHeader } from "@/components/toy-drop/page";
+import { pageMetadata } from "@/config/site-metadata";
 import { GitHubSignIn, GitHubSignInButton } from "./github-sign-in";
+
+export const metadata = pageMetadata({
+  description:
+    "Sign in with your GitHub account to vote for your favorite project of each episode.",
+  picture: { alt: "A painted toy orc in its box", name: "login" },
+  title: "Sign in",
+});
 
 export default function LoginPage() {
   return (
