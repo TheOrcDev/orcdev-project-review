@@ -1,16 +1,16 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/toy-drop/badge";
 import { Button } from "@/components/toy-drop/button";
-import { Card, PackCard } from "@/components/toy-drop/card";
+import { PackCard } from "@/components/toy-drop/card";
 import { Notice } from "@/components/toy-drop/notice";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { toast } from "@/components/toy-drop/toaster";
 import { cn } from "@/lib/utils";
 import { cardTone } from "../card-tone";
 import type { RoundStatus } from "../round-status";
+import { AnnounceWinner } from "./announce-winner";
 
 export interface VoteProject {
   description: string;
@@ -47,6 +47,15 @@ function YourVote({ takeFocus }: { takeFocus: boolean }) {
   );
 }
 
+function VoteCount({ count }: { count: number }) {
+  return (
+    <p>
+      <span className="font-display text-4xl leading-none">{count}</span>{" "}
+      {count === 1 ? "vote" : "votes"}
+    </p>
+  );
+}
+
 interface VoteProjectsProps {
   existingVoteProjectId: string | null;
   isAdmin: boolean;
@@ -64,35 +73,11 @@ export function VoteProjects({
   status,
   winnerId,
 }: VoteProjectsProps) {
-  const router = useRouter();
   const [votedFor, setVotedFor] = useState<string | null>(
     existingVoteProjectId
   );
   const [loading, setLoading] = useState<string | null>(null);
-  const [announcing, startAnnouncing] = useTransition();
   const isOpen = status === "open";
-
-  function handleAnnounce() {
-    startAnnouncing(async () => {
-      try {
-        const res = await fetch("/api/vote/announce", {
-          body: JSON.stringify({ roundId }),
-          headers: { "Content-Type": "application/json" },
-          method: "POST",
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          toast(data.error ?? "Failed to announce");
-          return;
-        }
-        toast("Winner announced!");
-        // Only now does the server send the vote counts.
-        router.refresh();
-      } catch {
-        toast("Something went wrong");
-      }
-    });
-  }
 
   async function handleVote(projectId: string) {
     setLoading(projectId);
@@ -123,14 +108,7 @@ export function VoteProjects({
   return (
     <>
       {isAdmin && status === "closed" && !winnerId ? (
-        <Card className="flex flex-wrap items-center justify-between gap-5 sm:p-6">
-          <p className="font-bold">
-            Admin: Results are hidden until you announce the winner
-          </p>
-          <Button busy={announcing} onClick={handleAnnounce}>
-            {announcing ? "Announcing..." : "Announce winner"}
-          </Button>
-        </Card>
+        <AnnounceWinner projects={projects} roundId={roundId} />
       ) : null}
 
       {isOpen && votedFor ? (
@@ -169,13 +147,12 @@ export function VoteProjects({
                 </p>
                 <div className="mt-auto flex flex-wrap items-center gap-4 pt-5 empty:hidden">
                   {project.voteCount === null ? null : (
-                    <p>
-                      <span className="font-display text-4xl leading-none">
-                        {project.voteCount +
-                          (isVoted && !existingVoteProjectId ? 1 : 0)}
-                      </span>{" "}
-                      votes
-                    </p>
+                    <VoteCount
+                      count={
+                        project.voteCount +
+                        (isVoted && !existingVoteProjectId ? 1 : 0)
+                      }
+                    />
                   )}
                   {isVoted ? (
                     <YourVote takeFocus={!existingVoteProjectId} />

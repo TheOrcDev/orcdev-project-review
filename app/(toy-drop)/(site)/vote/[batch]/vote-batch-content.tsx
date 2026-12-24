@@ -86,7 +86,7 @@ function statusText(round: SelectVotingRound, projects: VoteProject[]): string {
     return "Voting closed. Results coming soon!";
   }
   const total = projects.reduce((sum, p) => sum + (p.voteCount ?? 0), 0);
-  return `Voting closed. ${total} total votes`;
+  return `Voting closed. ${total} total ${total === 1 ? "vote" : "votes"}`;
 }
 
 export async function VoteBatchContent({ batch: batchStr }: { batch: string }) {
