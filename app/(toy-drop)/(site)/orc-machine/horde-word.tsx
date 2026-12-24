@@ -108,7 +108,8 @@ export function HordeWord({
               Save the word
             </Button>
           </form>
-          {hasWord ? (
+          {/* Nobody should join in for a draw that is already over. */}
+          {hasWord && !isDrawn ? (
             <Button busy={busy} onClick={() => run(openHordeWord)} size="sm">
               Open the word now
             </Button>
