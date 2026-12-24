@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Badge } from "@/components/toy-drop/badge";
 import type { SelectVotingRound } from "@/db/schema";
 
@@ -14,12 +15,27 @@ export function getRoundStatus(
 }
 
 const badges = {
-  closed: { label: "Closed", tone: "box" },
+  closed: { label: "Closed", tone: "studio" },
   open: { label: "Open", tone: "leaf" },
   upcoming: { label: "Upcoming", tone: "sky" },
 } as const;
 
-export function RoundBadge({ status }: { status: RoundStatus }) {
+/** The same colour for a status everywhere. The text can say more. */
+export function RoundBadge({
+  children,
+  status,
+}: {
+  children?: ReactNode;
+  status: RoundStatus;
+}) {
   const { label, tone } = badges[status];
-  return <Badge tone={tone}>{label}</Badge>;
+  return (
+    // The rim keeps the pale badge visible on white cards.
+    <Badge
+      className={status === "closed" ? "ring-2 ring-ink/20 ring-inset" : ""}
+      tone={tone}
+    >
+      {children ?? label}
+    </Badge>
+  );
 }
