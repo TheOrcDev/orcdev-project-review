@@ -1,8 +1,5 @@
-import Link from "next/link";
-import { BackButton } from "@/components/back-button";
-import { Button } from "@/components/ui/8bit/button";
-
-const livestreams = [
+/** Newest first. Edited by hand until the site stores its episodes. */
+export const livestreams = [
   {
     date: "3rd March 2026",
     url: "https://youtube.com/live/jsYwHyN4NYc",
@@ -76,32 +73,3 @@ const livestreams = [
     url: "https://www.youtube.com/watch?v=oaD2svrWWnU",
   },
 ];
-
-export default function Livestreams() {
-  return (
-    <main className="retro mx-auto flex max-w-2xl flex-col gap-5 py-12">
-      <BackButton />
-      <h1 className="text-center font-bold md:text-2xl">
-        OrcDev Project Review Livestreams
-      </h1>
-      <p className="text-center text-muted-foreground text-xs md:text-sm">
-        All livestreams are listed here.
-      </p>
-
-      <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {livestreams.map((livestream) => (
-          <Button asChild className="w-full" key={livestream.date}>
-            <Link
-              className="w-full text-center font-bold text-xs"
-              href={livestream.url}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              {livestream.date}
-            </Link>
-          </Button>
-        ))}
-      </div>
-    </main>
-  );
-}
