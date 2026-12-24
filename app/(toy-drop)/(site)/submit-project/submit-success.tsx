@@ -6,7 +6,13 @@ import { PageHeader } from "@/components/toy-drop/page";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { ToyBox } from "./toy-box";
 
-export function SubmitSuccess({ name }: { name: string }) {
+export function SubmitSuccess({
+  name,
+  onSubmitAnother,
+}: {
+  name: string;
+  onSubmitAnother: () => void;
+}) {
   const heading = useRef<HTMLSpanElement>(null);
 
   // The form is gone, so bring everyone to the news: eyes, keyboard and
@@ -61,6 +67,9 @@ export function SubmitSuccess({ name }: { name: string }) {
           Subscribers don’t miss it when their project shows up. May your code
           be clean and your stars ever rising.
         </p>
+        <Button onClick={onSubmitAnother} variant="secondary">
+          Submit another project
+        </Button>
       </div>
     </div>
   );
