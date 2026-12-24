@@ -12,7 +12,6 @@
       "!hooks/use-mobile.ts",
       "!lib/utils.ts",
       "!.source",
-      "!app/retro-globals.css",
       "!README.md",
       "!pnpm-workspace.yaml"
     ]

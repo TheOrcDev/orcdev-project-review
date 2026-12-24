@@ -18,5 +18,3 @@ New pages go in `app/(toy-drop)/(site)/` (with header and footer) or straight in
 Tones: `box` (yellow), `blue`, `sky` (light blue), `coral`, `leaf`, `white`, `studio`, `ink`. Each sets background and text together. White text belongs on red or ink only.
 
 Tailwind's own colours are switched off. Use `ink`, `box`, `sky`, `sky-light`, `leaf`, `leaf-light`, `coral`, `red`, `red-dark`, `studio`, `wood` and `white`, with `font-display` for headings.
-
-Links to pages that are still 8-bit are not fetched ahead. When you move a page, remove its address from `old-pages.ts`.
