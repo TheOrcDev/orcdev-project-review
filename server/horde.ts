@@ -3,30 +3,28 @@
 import { sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
-import { z } from "zod";
 import { db } from "@/db/drizzle";
 import { hordeEntries, hordeWords, projects } from "@/db/schema";
 import { isAdmin } from "@/lib/admin";
 import { auth } from "@/lib/auth";
 import { checkGitHubAccount } from "@/lib/github-account";
 import {
-  cleanWord,
   HORDE_MINUTES,
   type HordeActionResult,
   hordeWord,
   type JoinHordeInput,
   type JoinHordeReason,
   type JoinHordeResult,
+  joinHordeRules,
 } from "@/lib/horde-rules";
 import { parseRepoUrl } from "@/lib/project-rules";
-import { createRecentLimit } from "@/lib/recent-limit";
+import { createRecentLimit, type Place } from "@/lib/recent-limit";
 import { isMissingTable } from "@/server/pick-queries";
 import { isRepo } from "@/server/project-queries";
 
 const MAX_WRONG_WORDS = 5;
-const takeGuess = createRecentLimit(MAX_WRONG_WORDS);
-
-const joinInput = z.object({ githubRepoUrl: z.string(), word: cleanWord });
+/** Counts over the whole time a word is open. */
+const takeGuess = createRecentLimit(MAX_WRONG_WORDS, HORDE_MINUTES);
 
 const UNAUTHORIZED: HordeActionResult = {
   message: "You are signed out. Sign in again to continue.",
@@ -132,6 +130,28 @@ export async function getOpenHordeWord(): Promise<string | null> {
   }
 }
 
+/** What can be told before the word: about the word's time and this person. */
+async function readOwnState(userId: string, repoUrl: string | null) {
+  const { rows } = await db.execute<{
+    has_entered: boolean;
+    is_open: boolean;
+    is_same: boolean;
+  }>(sql`
+    WITH mine AS (
+      SELECT ${repoUrl ? isRepo(repoUrl) : sql`false`} AS is_same
+      FROM ${hordeEntries}
+      JOIN ${projects} ON ${projects.id} = ${hordeEntries.projectId}
+      WHERE ${hordeEntries.userId} = ${userId}
+        AND ${hordeEntries.archivedAt} IS NULL
+    )
+    SELECT
+      EXISTS (SELECT 1 FROM ${hordeWords} WHERE ${isWordOpen}) AS is_open,
+      EXISTS (SELECT 1 FROM mine) AS has_entered,
+      EXISTS (SELECT 1 FROM mine WHERE is_same) AS is_same
+  `);
+  return rows[0];
+}
+
 interface JoinCheck {
   added: boolean;
   is_open: boolean;
@@ -142,13 +162,8 @@ interface JoinCheck {
   [column: string]: unknown;
 }
 
-/** Checks everything in one statement and, with `save`, also adds the entry. */
-const checkJoin = (
-  userId: string,
-  word: string,
-  repoUrl: string | null,
-  save: boolean
-) =>
+/** Checks everything and adds the entry, in one statement under the lock. */
+const addEntry = (userId: string, word: string, repoUrl: string | null) =>
   db.execute<JoinCheck>(sql`
     WITH open_word AS (
       SELECT ${hordeWords.word} = ${word} AS is_right
@@ -169,8 +184,7 @@ const checkJoin = (
       INSERT INTO ${hordeEntries} (project_id, user_id, way)
       SELECT wanted.id, ${userId}, 'secret_word'
       FROM wanted, open_word
-      WHERE ${save}::boolean
-        AND open_word.is_right
+      WHERE open_word.is_right
         AND NOT EXISTS (
           SELECT 1 FROM current_entries
           WHERE project_id = wanted.id OR user_id = ${userId}
@@ -193,32 +207,31 @@ const refuse = (reason: JoinHordeReason, message: string): JoinHordeResult => ({
   ok: false,
   reason,
 });
+const CLOSED = refuse("closed", "No secret word is open right now.");
+const PERSON_IN = refuse(
+  "person_already_in",
+  "You already joined in with another project this stream."
+);
 
-/** About the word. Comes first, so nobody can probe the queue without it. */
-function findWordProblem(check: JoinCheck): JoinHordeResult | null {
+/**
+ * Why the entry was not added. In this order, so an answer about a project is
+ * only for people who know the word and have not joined in yet. Otherwise it
+ * would tell what is in the queue.
+ */
+function explain(check: JoinCheck): JoinHordeResult {
   if (!check.is_open) {
-    return refuse("closed", "No secret word is open right now.");
+    return CLOSED;
   }
-  return check.is_right
-    ? null
-    : refuse("wrong_word", "That is not the secret word.");
-}
-
-/** Why the entry was not added, although the word was right. */
-function findEntryProblem(check: JoinCheck): JoinHordeResult {
+  if (!check.is_right) {
+    return refuse("wrong_word", "That is not the secret word.");
+  }
+  if (check.mine) {
+    return check.mine === check.project ? { ok: true } : PERSON_IN;
+  }
   if (!check.project) {
     return refuse(
       "not_in_queue",
       "This project is not in the queue. Submit it first, then join in."
-    );
-  }
-  if (check.mine === check.project) {
-    return { ok: true };
-  }
-  if (check.mine) {
-    return refuse(
-      "person_already_in",
-      "You already joined in with another project this stream."
     );
   }
   return check.taken
@@ -234,41 +247,41 @@ export async function joinHorde(
   if (!session) {
     return refuse("signed_out", "Sign in with GitHub to join in.");
   }
-  const parsed = joinInput.safeParse(input);
+  const parsed = joinHordeRules.safeParse(input);
   if (!parsed.success) {
     return refuse("error", "Check the form and try again.");
   }
 
-  const { githubRepoUrl, word } = parsed.data;
+  const { word } = parsed.data;
   const userId = session.user.id;
-  const repoUrl = parseRepoUrl(githubRepoUrl);
-  // Taken before looking, so many guesses at once cannot slip through.
-  const guess = takeGuess(userId);
+  const repoUrl = parseRepoUrl(parsed.data.githubRepoUrl);
+  let guess: Place | null = null;
 
   try {
-    const { rows: first } = await checkJoin(
-      userId,
-      guess ? word : "",
-      repoUrl,
-      false
-    );
-    if (!guess && first[0].is_open) {
-      return refuse(
-        "too_many_tries",
-        "Too many wrong words. Try again in 10 minutes."
-      );
+    const own = await readOwnState(userId, repoUrl);
+    if (!own.is_open) {
+      return CLOSED;
     }
-    // Only wrong words count as guesses.
-    if (first[0].is_right || !first[0].is_open || !word) {
-      guess?.release();
+    if (own.has_entered) {
+      return own.is_same ? { ok: true } : PERSON_IN;
     }
-    const problem = findWordProblem(first[0]);
-    if (problem) {
-      return problem;
+    if (!word) {
+      return refuse("wrong_word", "Type the secret word.");
     }
 
+    // Taken before looking, so many guesses at once cannot slip through.
+    guess = takeGuess(userId);
+    if (!guess) {
+      return refuse(
+        "too_many_tries",
+        `Too many wrong words. Try again in ${HORDE_MINUTES} minutes.`
+      );
+    }
+
+    // Before the word, so a throwaway account cannot find out if it is right.
     const account = await checkGitHubAccount(userId, "join in");
     if (!account.ok) {
+      guess.release();
       return account.isRefused
         ? refuse("account", account.message)
         : refuse(
@@ -277,13 +290,17 @@ export async function joinHorde(
           );
     }
 
-    // Everything is checked again under the lock: the word may be closed now.
     const [, { rows }] = await db.batch([
       takeLock(),
-      checkJoin(userId, word, repoUrl, true),
+      addEntry(userId, word, repoUrl),
     ]);
-    if (!rows[0].added) {
-      return findWordProblem(rows[0]) ?? findEntryProblem(rows[0]);
+    const [check] = rows;
+    if (check.is_right || !check.is_open) {
+      // Only wrong words count as guesses.
+      guess.release();
+    }
+    if (!check.added) {
+      return explain(check);
     }
     refresh();
     return { ok: true };

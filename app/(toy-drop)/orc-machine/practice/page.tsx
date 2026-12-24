@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { isAdmin } from "@/lib/admin";
+import { PracticeMachine } from "./lazy-machine";
 import styles from "./practice.module.css";
-import { PracticeMachine } from "./practice-machine";
 
 export const metadata: Metadata = {
   robots: { index: false },

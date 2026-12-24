@@ -58,6 +58,11 @@ export function OrcMachine({
           onReveal={onReveal}
           onStart={onStart}
           pool={pool}
+          putBack={
+            shown
+              ? { isBusy, onClick: () => undo(shown, "put_back") }
+              : undefined
+          }
           ref={claw}
         />
       </div>

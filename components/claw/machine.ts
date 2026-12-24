@@ -2,6 +2,7 @@
 import { buttonState } from "./button-state";
 import type { Pace, Room, SoundSet } from "./settings";
 import {
+  type AskForWinner,
   type Beat,
   CALM_CUT,
   longCut,
@@ -25,6 +26,7 @@ export interface MachineView {
   isMuted: boolean;
   /** "plain" is the version without 3D. */
   picture: "3d" | "loading" | "plain";
+  refusal: string;
   state: ShowState;
   /** 0 to 100. */
   volume: number;
@@ -34,6 +36,7 @@ export interface MachineView {
 export const FIRST_VIEW: MachineView = {
   isMuted: false,
   picture: "loading",
+  refusal: "",
   state: "idle",
   volume: 85,
   winner: null,
@@ -50,7 +53,7 @@ interface Handlers {
   onChange: (view: MachineView) => void;
   onDone: (winner: ClawWinner) => void;
   onReveal: (winner: ClawWinner) => void;
-  onStart: () => Promise<ClawWinner | null>;
+  onStart: AskForWinner;
 }
 
 const STORAGE_KEY = "orc-machine-sound";
@@ -265,6 +268,7 @@ export class Machine {
         break;
       default:
         this.#change({
+          refusal: this.#show.refusal,
           state: this.#show.state,
           winner: this.#show.state === "reveal" ? this.#show.winner : null,
         });
@@ -321,7 +325,10 @@ export class Machine {
     if (state === "running") {
       this.#stage?.setCounter("•••", "PICKING");
     } else if (state === "error") {
-      this.#stage?.setCounter("RETRY", "NO ANSWER");
+      this.#stage?.setCounter(
+        "RETRY",
+        this.#show.refusal ? "NO PICK" : "NO ANSWER"
+      );
     } else {
       this.#stage?.setCounter(String(count), "IN THE BOX");
     }

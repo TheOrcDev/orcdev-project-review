@@ -9,7 +9,7 @@ const IPV6_GROUPS = 8;
 const IPV6_NETWORK_GROUPS = 4;
 const IPV4_IN_IPV6 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i;
 
-const takePlace = createRecentLimit(MAX_PER_ADDRESS);
+const takePlace = createRecentLimit(MAX_PER_ADDRESS, 10);
 
 /** One IPv6 connection has a whole /64 of addresses, so they count as one. */
 export function addressKey(address: string): string {

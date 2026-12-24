@@ -1,7 +1,11 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClawHandle } from "@/components/claw/claw-machine";
-import type { ClawToy, ClawWinner } from "@/components/claw/types";
+import {
+  type ClawToy,
+  type ClawWinner,
+  Refusal,
+} from "@/components/claw/types";
 import {
   getOpenPick,
   getPool,
@@ -33,10 +37,6 @@ const toNotice = (failure: { message: string; status: string }) => ({
   text: failure.message,
 });
 
-const HORDE_IS_EMPTY: PickNotice = {
-  text: "Nobody who joined in is left in the box. Nothing was drawn, and the next pick is a normal one.",
-};
-
 function toOdds({ kind, poolSize }: Pick): string {
   if (kind === "main") {
     return `1 of ${poolSize}`;
@@ -45,7 +45,7 @@ function toOdds({ kind, poolSize }: Pick): string {
   return `Horde pick, drawn from ${makers} who joined in`;
 }
 
-function toWinner({ isRecovered, pick }: ShownPick): ClawWinner {
+function toWinner(pick: Pick): ClawWinner {
   const { description, githubRepoUrl, id, name, xHandle } = pick.project;
   const repo = githubRepoUrl.replace(PROTOCOL_RE, "");
   const links = [{ href: `https://${repo}`, label: repo }];
@@ -55,14 +55,7 @@ function toWinner({ isRecovered, pick }: ShownPick): ClawWinner {
       label: `@${xHandle}`,
     });
   }
-  const odds = toOdds(pick);
-  return {
-    description,
-    id,
-    links,
-    name,
-    note: isRecovered ? `Recovered pick · ${odds}` : odds,
-  };
+  return { description, id, links, name, note: toOdds(pick) };
 }
 
 /** Tells the server that the card was shown, until that is saved. */
@@ -108,8 +101,8 @@ function useSaveReveal(
 
 /** Real picks for the claw. The server draws, and it never draws twice. */
 export function usePicks(firstPool: readonly ClawToy[]) {
-  const claw = useRef<ClawHandle | null>(null);
   const router = useRouter();
+  const claw = useRef<ClawHandle | null>(null);
   const [pool, setPool] = useState(firstPool);
   const [shown, setShown] = useState<ShownPick | null>(null);
   const [notice, setNotice] = useState<PickNotice | null>(null);
@@ -135,11 +128,10 @@ export function usePicks(firstPool: readonly ClawToy[]) {
     try {
       const pick = await getOpenPick();
       if (pick && !coming.current) {
-        const recovered = { isRecovered: true, pick };
         // It replaces any other card, or an undo would hit the wrong project.
-        setShown(recovered);
+        setShown({ isRecovered: true, pick });
         requestId.current = null;
-        claw.current?.present(toWinner(recovered));
+        claw.current?.present(toWinner(pick));
       }
     } catch {
       setNotice({ text: "Could not check for an open pick. Reload the page." });
@@ -163,43 +155,51 @@ export function usePicks(firstPool: readonly ClawToy[]) {
     return () => window.removeEventListener("focus", refreshPool);
   }, [refreshPool, showOpenPick]);
 
-  async function onStart(): Promise<ClawWinner | null> {
+  async function onStart(signal: AbortSignal): Promise<ClawWinner | null> {
     setIsPicking(true);
     setNotice(null);
+    // Also after an error, too long a wait, or leaving the page halfway.
+    signal.addEventListener("abort", () => {
+      coming.current = null;
+      setIsPicking(false);
+    });
     requestId.current ??= crypto.randomUUID();
     const result = await startPick(
       requestId.current,
       shown?.pick.id ?? null,
       nextKind
-    ).catch(() => null);
+    );
 
-    if (result?.status === "picked") {
-      coming.current = { isRecovered: result.recovered, pick: result.pick };
-      return toWinner(coming.current);
+    if (signal.aborted) {
+      // Too late. The next press asks for the same pick again.
+      return null;
     }
-    setIsPicking(false);
-    if (!result) {
-      setNotice(NO_ANSWER);
-      throw new Error(NO_ANSWER.text);
+    if (result.status === "picked") {
+      coming.current = { isRecovered: result.recovered, pick: result.pick };
+      return toWinner(result.pick);
     }
     requestId.current = null;
     if (result.status === "horde_done") {
       setNextKind("main");
-      setNotice({ text: result.message });
-      return null;
+      throw new Refusal(`${result.message} Press again for a normal pick.`);
     }
     if (result.status === "empty" && nextKind === "horde") {
+      // The box itself is not empty.
       setNextKind("main");
-      setNotice(HORDE_IS_EMPTY);
-      return null;
+      throw new Refusal(
+        "Nobody who joined in is left in the box. Press again for a normal pick."
+      );
     }
     if (result.status === "empty") {
+      setIsPicking(false);
       setShown(null);
       setPool([]);
       return null;
     }
-    setNotice(toNotice(result));
-    throw new Error(result.message);
+    if (result.status === "unauthorized") {
+      setNotice(toNotice(result));
+    }
+    throw new Refusal(result.message);
   }
 
   function onReveal(winner: ClawWinner) {

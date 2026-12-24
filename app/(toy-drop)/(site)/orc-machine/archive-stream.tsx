@@ -46,7 +46,7 @@ export function ArchiveStream({
   function archive() {
     if (step === "idle") {
       setMessage(
-        "This makes an episode of the picked projects and empties the box. It cannot be undone."
+        "End the stream first. This makes an episode of the picked projects and empties the box. It cannot be undone."
       );
       setStep("confirm");
       return;

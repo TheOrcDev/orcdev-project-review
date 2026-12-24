@@ -318,8 +318,8 @@
 }
 
 .machine .note {
-  margin-top: 0.7em;
-  font-size: 14px;
+  margin-top: 0.5em;
+  font-size: clamp(16px, 1.9cqw, 22px);
 }
 
 .machine .actions {

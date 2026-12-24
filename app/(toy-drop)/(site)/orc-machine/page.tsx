@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/toy-drop/skeleton";
 import { isAdmin } from "@/lib/admin";
 import { getPool } from "@/server/picks";
 import { getHordeControls } from "./horde-controls";
-import { OrcMachine } from "./orc-machine";
+import { OrcMachine } from "./lazy-machine";
 
 export const metadata: Metadata = { title: "The Orc Machine" };
 
@@ -46,7 +46,10 @@ async function Machine() {
     return <Sleeping />;
   }
 
-  const [firstPool, horde] = await Promise.all([getPool(), getHordeControls()]);
+  const [firstPool, horde] = await Promise.all([
+    getPool(),
+    getHordeControls(),
+  ]);
   return <OrcMachine firstPool={firstPool} horde={horde} />;
 }
 
