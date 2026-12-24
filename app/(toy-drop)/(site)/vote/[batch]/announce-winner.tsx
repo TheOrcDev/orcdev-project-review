@@ -39,6 +39,8 @@ export function AnnounceWinner({
         }
         if (!res.ok) {
           toast(data.error ?? "Failed to announce");
+          // Announced in another tab: the page then shows that winner.
+          router.refresh();
           return;
         }
         toast("Winner announced!");
