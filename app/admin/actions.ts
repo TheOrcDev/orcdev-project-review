@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/drizzle";
 import { votingRounds } from "@/db/schema";
+import { isAdmin } from "@/lib/admin";
 
 const MIN_BATCH = 1;
 const MIN_DURATION_DAYS = 1;
@@ -59,6 +60,10 @@ export async function createVotingRound(
   _previousState: CreateRoundState,
   formData: FormData
 ): Promise<CreateRoundState> {
+  if (!(await isAdmin())) {
+    return { error: "Only the admin can create a voting round." };
+  }
+
   const batchRaw = readField(formData, "batch");
   const title = readField(formData, "title");
   const livestreamUrlRaw = readField(formData, "livestreamUrl");
