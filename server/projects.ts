@@ -32,15 +32,6 @@ const PROJECTS_TAG = "projects";
 const FIRST_RECORD = 123;
 const TRAILING_SLASH_RE = /\/+$/;
 
-export async function getProjects() {
-  try {
-    const allProjects = await db.query.projects.findMany();
-    return allProjects;
-  } catch (error) {
-    throw new Error("Failed to get projects", { cause: error });
-  }
-}
-
 const X_URL_RE = /^https?:\/\/(www\.)?(x|twitter)\.com\//i;
 const LEADING_AT_RE = /^@/;
 const URL_SPLIT_RE = /[/?#]/;
