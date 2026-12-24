@@ -1,6 +1,7 @@
 import { getImageProps } from "next/image";
 import { cn } from "@/lib/utils";
 import { ClawStage } from "./claw-stage";
+import type { ToysShown } from "./live-claw";
 
 /** Stills for a small queue, by the number of toys in the picture. */
 const FEW = [0, 1, 2, 3, 4, 5, 9, 20];
@@ -9,7 +10,7 @@ const ABOUT_FROM = 6;
 const ABOUT_TWENTY_FROM = 13;
 
 /** Small numbers are shown exactly, bigger ones roughly. */
-function toysShown(waiting: number): number | "pile" {
+function toysShown(waiting: number): ToysShown {
   if (waiting >= PILE_FROM) {
     return "pile";
   }
@@ -19,7 +20,7 @@ function toysShown(waiting: number): number | "pile" {
   return waiting < ABOUT_TWENTY_FROM ? 9 : 20;
 }
 
-function altText(toys: number | "pile"): string {
+function altText(toys: ToysShown): string {
   if (toys === "pile") {
     return "A red spiked toy claw lifting a painted orc out of a big pile of plain green, blue and yellow orcs";
   }
@@ -57,7 +58,7 @@ export function ClawWindow({ waiting }: { waiting: number }) {
   return (
     <div className="relative mt-24 aspect-[.86] md:mt-16 md:aspect-[1.32]">
       <div className="absolute inset-0 rounded-[1.875rem_1.875rem_4.375rem] bg-[radial-gradient(90%_80%_at_50%_20%,#fff,#d8ecf8)] shadow-[inset_0_0_0_5px_#fff,inset_0_14px_34px_#35607a66,0_2px_0_#fff8] md:rounded-[2.75rem_2.75rem_7.5rem]" />
-      <ClawStage count={waiting}>
+      <ClawStage toys={toys}>
         <picture
           className={cn(
             "absolute inset-x-0 bottom-0 block h-full [clip-path:inset(-110px_0_0_0_round_0_0_4.375rem_1.875rem)] md:h-auto md:[clip-path:inset(-600px_0_0_0_round_0_0_7.5rem_2.75rem)]",
