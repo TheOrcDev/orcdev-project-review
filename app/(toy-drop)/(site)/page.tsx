@@ -19,6 +19,7 @@ export default async function LandingPage() {
     <main>
       <Hero
         latestPick={stream.picks.at(0)?.name}
+        nextIsSoon={stream.nextIsSoon}
         pickCount={archived?.projects ?? stream.pickCount}
         state={state}
         votingOpen={stream.votingOpen}
