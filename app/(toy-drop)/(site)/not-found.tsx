@@ -1,14 +1,15 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/toy-drop/button";
 import { PackCard } from "@/components/toy-drop/card";
 import { Page, PageHeader } from "@/components/toy-drop/page";
+import { pageMetadata } from "@/config/site-metadata";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   description:
     "The page you are looking for does not exist. Please check the URL and try again.",
-  title: "404 | OrcDev Project Review",
-};
+  picture: { alt: "A lost toy orc in its box", name: "404" },
+  title: "Page not found",
+});
 
 export default function NotFound() {
   return (
