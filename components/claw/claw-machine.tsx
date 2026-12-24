@@ -136,7 +136,9 @@ export function ClawMachine({
 
   const { label, mode, word } = buttonState(state, pool.length);
   const isLoading = picture === "loading";
-  const isOff = mode === "busy" || mode === "empty";
+  // A pick that is being put back must not take the next one with it.
+  const isUndoing = putBack?.isBusy === true;
+  const isOff = mode === "busy" || mode === "empty" || isUndoing;
   let message = "";
   if (isLoading) {
     message = "The claw is waking up…";
@@ -148,6 +150,12 @@ export function ClawMachine({
   const announcement = winner
     ? `Picked: ${winner.name}. ${winner.description}`
     : message || (state === "running" ? label : "");
+
+  function press() {
+    if (!isUndoing) {
+      machineRef.current?.press();
+    }
+  }
 
   function skip() {
     buttonRef.current?.focus({ preventScroll: true });
@@ -200,7 +208,7 @@ export function ClawMachine({
           data-mode={mode}
           disabled={isLoading}
           onBlur={() => machineRef.current?.hover(false)}
-          onClick={() => machineRef.current?.press()}
+          onClick={press}
           onKeyDown={onButtonKey}
           onKeyUp={onButtonKey}
           onPointerDown={() => machineRef.current?.buttonDown()}
@@ -270,7 +278,7 @@ export function ClawMachine({
             hasNext={pool.length > 0}
             key={winner.id}
             onClose={() => machineRef.current?.dismiss()}
-            onNext={() => machineRef.current?.press()}
+            onNext={press}
             putBack={putBack}
             winner={winner}
           />

@@ -99,7 +99,12 @@ export function ResultCard({
           </button>
         ) : null}
         {hasNext ? (
-          <button className={styles.next} onClick={onNext} type="button">
+          <button
+            aria-disabled={putBack?.isBusy}
+            className={styles.next}
+            onClick={onNext}
+            type="button"
+          >
             Pick the next one
           </button>
         ) : null}
