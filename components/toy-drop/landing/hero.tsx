@@ -150,12 +150,12 @@ function Live({
     >
       {latestPick ? (
         <>
-          Latest pick: <b>{latestPick}</b>. {countWord(pickCount)}{" "}
-          {pickCount === 1 ? "pick" : "picks"} so far.
+          Latest pick: <b>{latestPick}</b>.{" "}
         </>
-      ) : (
-        "OrcDev is live and the first pick is on its way."
-      )}
+      ) : null}
+      {pickCount > 0
+        ? `${countWord(pickCount)} ${pickCount === 1 ? "pick" : "picks"} so far.`
+        : "OrcDev is live and the first pick is on its way."}
     </Pitch>
   );
 }
