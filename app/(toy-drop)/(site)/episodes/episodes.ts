@@ -41,7 +41,10 @@ export function groupByEpisode(
     number,
     projects: episodeProjects.sort((a, b) => a.name.localeCompare(b.name)),
     watch: streams
-      .filter((stream) => stream.number === number)
+      // The links of a planned stream are a draft, not for visitors yet.
+      .filter(
+        (stream) => stream.number === number && stream.status !== "planned"
+      )
       .flatMap(streamLinks),
   }));
 }
