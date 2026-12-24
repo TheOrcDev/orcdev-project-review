@@ -15,7 +15,7 @@ import {
 } from "@/server/picks";
 
 const MAX_RETRY_DELAY = 15_000;
-const PROTOCOL_RE = /^https?:\/\//;
+const PROTOCOL_RE = /^https?:\/\//i;
 
 export interface ShownPick {
   /** Drawn earlier but never confirmed as shown, for example after a reload. */
