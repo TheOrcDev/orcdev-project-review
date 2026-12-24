@@ -7,19 +7,9 @@ import { auth } from "@/lib/auth";
 
 const MIN_ACCOUNT_AGE_DAYS = 90;
 const MIN_PUBLIC_REPOS = 3;
-const GITHUB_REPO_RE = /github\.com\/([^/]+)\/([^/]+)/;
-const GIT_SUFFIX_RE = /\.git$/;
 
 function daysBetween(d1: Date, d2: Date): number {
   return Math.floor((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24));
-}
-
-function parseGitHubRepo(url: string): { owner: string; repo: string } | null {
-  const match = url.match(GITHUB_REPO_RE);
-  if (!match) {
-    return null;
-  }
-  return { owner: match[1], repo: match[2].replace(GIT_SUFFIX_RE, "") };
 }
 
 export async function POST(request: Request) {
@@ -147,34 +137,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // 7. Check proof of star
-    const parsed = parseGitHubRepo(project.githubRepoUrl);
-    let hasStarred = false;
-
-    if (parsed) {
-      const starRes = await fetch(
-        `https://api.github.com/user/starred/${parsed.owner}/${parsed.repo}`,
-        {
-          headers: {
-            Accept: "application/vnd.github+json",
-            Authorization: `Bearer ${account.accessToken}`,
-          },
-        }
-      );
-      hasStarred = starRes.status === 204;
-    }
-
-    if (!hasStarred) {
-      return NextResponse.json(
-        {
-          error:
-            "You must star this project on GitHub before voting. Star it and try again!",
-        },
-        { status: 403 }
-      );
-    }
-
-    // 8. Check no double vote (also enforced by DB unique constraint)
+    // 7. Check no double vote (also enforced by DB unique constraint)
     const [existingVote] = await db
       .select()
       .from(votes)
@@ -188,12 +151,11 @@ export async function POST(request: Request) {
       );
     }
 
-    // 9. Cast vote
+    // 8. Cast vote
     await db.insert(votes).values({
       githubAccountAgeDays: accountAgeDays,
       githubPublicRepos: publicRepos,
       githubUsername,
-      hasStarred: true,
       projectId,
       roundId,
       userId: session.user.id,
