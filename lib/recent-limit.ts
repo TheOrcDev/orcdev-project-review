@@ -1,6 +1,6 @@
 import "server-only";
 
-const WINDOW_MS = 10 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
 const MAX_KEYS = 5000;
 
 export interface Place {
@@ -8,16 +8,17 @@ export interface Place {
 }
 
 /**
- * At most `max` places per key in 10 minutes. In memory, so per server
+ * At most `max` places per key in this many minutes. In memory, so per server
  * instance. A place is taken before the work, so many at once cannot slip
  * through. Call `release` when the work should not count.
  */
-export function createRecentLimit(max: number) {
+export function createRecentLimit(max: number, minutes: number) {
+  const windowMs = minutes * MINUTE_MS;
   const recent = new Map<string, number[]>();
 
   return (key: string): Place | null => {
     const now = Date.now();
-    const times = (recent.get(key) ?? []).filter((at) => now - at < WINDOW_MS);
+    const times = (recent.get(key) ?? []).filter((at) => now - at < windowMs);
     if (times.length >= max) {
       return null;
     }
