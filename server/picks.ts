@@ -6,6 +6,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db/drizzle";
 import {
+  episodes,
   hordeEntries,
   hordeWords,
   type PickedProject,
@@ -15,6 +16,7 @@ import {
   reviewedProjects,
 } from "@/db/schema";
 import { getAdmin, isAdmin } from "@/lib/admin";
+import { getStreamState } from "@/server/episode-queries";
 import { isMissingTable } from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
@@ -70,6 +72,8 @@ export type ArchiveResult =
   | { archived: number; episode: number | null; status: "archived" }
   | { queued: number; status: "no_picks" }
   | { status: "empty" }
+  /** This episode is live, and archiving during it was not chosen. */
+  | { episode: number; status: "live" }
   | { status: "open_pick" }
   | Failure;
 
@@ -82,7 +86,7 @@ function failure(error: unknown, message: string): Failure {
   console.error(message, error);
   return {
     message: isMissingTable(error)
-      ? "The picks table does not exist yet. Nothing was changed."
+      ? "A database table does not exist yet. Nothing was changed."
       : message,
     status: "error",
   };
@@ -418,25 +422,39 @@ export async function voidPick(
   }
 }
 
+/** The episode that is live now, to ask before archiving during a stream. */
+export async function getLiveEpisode(): Promise<number | null> {
+  if (!(await isAdmin())) {
+    return null;
+  }
+  const state = await getStreamState();
+  return state.phase === "live" ? state.episode.number : null;
+}
+
 /**
  * Moves picked projects to the next episode and empties the queue. Refused while
  * a pick is open. With nothing picked it needs `allowNoPicks`, because it then
- * empties the queue without making an episode.
+ * empties the queue without making an episode. While a stream is live it needs
+ * that episode's number in `duringEpisode`.
  */
 export async function archiveStreamProjects(
-  allowNoPicks = false
+  allowNoPicks = false,
+  duringEpisode: number | null = null
 ): Promise<ArchiveResult> {
   if (!(await isAdmin())) {
     return UNAUTHORIZED;
   }
 
   try {
-    const [, { rows }] = await db.batch([
+    const [, , { rows }] = await db.batch([
       takeLock(),
+      // The lock of Go live, so a stream cannot start during the check.
+      db.execute(sql`SELECT pg_advisory_xact_lock(72003)`),
       db.execute<{
         archived: number;
         episode: number | null;
         is_ready: boolean;
+        live_episode: number | null;
         open_picks: number;
         picked: number;
         queued: number;
@@ -455,13 +473,15 @@ export async function archiveStreamProjects(
             (SELECT count(*)::int FROM ${picks} WHERE ${isOpen}) AS open_picks,
             (SELECT count(*)::int FROM picked) AS picked,
             (SELECT count(*)::int FROM ${projects}) AS queued,
-            (SELECT coalesce(max(${reviewedProjects.batch}), 0) + 1 FROM ${reviewedProjects}) AS next_episode
+            (SELECT coalesce(max(${reviewedProjects.batch}), 0) + 1 FROM ${reviewedProjects}) AS next_episode,
+            (SELECT max(${episodes.number}) FROM ${episodes} WHERE ${episodes.status} = 'live') AS live_episode
         ),
         ready AS (
           SELECT next_episode FROM state
           WHERE open_picks = 0
             AND queued > 0
             AND (picked > 0 OR ${allowNoPicks === true}::boolean)
+            AND (live_episode IS NULL OR live_episode = ${duringEpisode}::int)
         ),
         reviewed_insert AS (
           INSERT INTO ${reviewedProjects} (
@@ -521,6 +541,7 @@ export async function archiveStreamProjects(
           open_picks,
           picked,
           queued,
+          live_episode,
           EXISTS (SELECT 1 FROM ready) AS is_ready,
           (SELECT count(*)::int FROM reviewed_insert) AS archived,
           (SELECT max(batch) FROM reviewed_insert) AS episode
@@ -534,6 +555,9 @@ export async function archiveStreamProjects(
     }
     if (result.queued === 0) {
       return { status: "empty" };
+    }
+    if (result.live_episode !== null && result.live_episode !== duringEpisode) {
+      return { episode: result.live_episode, status: "live" };
     }
     if (!result.is_ready) {
       return { queued: result.queued, status: "no_picks" };
