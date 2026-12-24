@@ -45,7 +45,10 @@ function toNotice(failure: { message: string; status: string }): Notice {
 }
 
 /** Closes the pick and keeps trying until that is saved. */
-function useSaveReveal(card: Card | null, onNotice: (notice: Notice) => void) {
+function useSaveReveal(
+  card: Card | null,
+  onRefused: (result: { message: string; status: string }) => void
+) {
   const id = card && !card.recovered ? card.pick.id : null;
 
   useEffect(() => {
@@ -60,8 +63,8 @@ function useSaveReveal(card: Card | null, onNotice: (notice: Notice) => void) {
       if (!isActive || result?.status === "saved") {
         return;
       }
-      if (result?.status === "unauthorized") {
-        onNotice(toNotice(result));
+      if (result?.status === "unauthorized" || result?.status === "gone") {
+        onRefused(result);
         return;
       }
       timer = setTimeout(
@@ -75,7 +78,7 @@ function useSaveReveal(card: Card | null, onNotice: (notice: Notice) => void) {
       isActive = false;
       clearTimeout(timer);
     };
-  }, [id, onNotice]);
+  }, [id, onRefused]);
 }
 
 export function PickProject({
@@ -99,18 +102,36 @@ export function PickProject({
   // A pick stays hidden until its animation is over.
   const shown = rolling ? null : card;
 
-  useSaveReveal(card, setNotice);
+  /** The card changes, so nothing meant for the last one may stay behind. */
+  const showCard = useCallback((next: Card | null) => {
+    requestId.current = null;
+    setIsRetry(false);
+    setIsConfirmingDiscard(false);
+    setCard(next);
+  }, []);
+
+  const showRefusal = useCallback(
+    (result: { message: string; status: string }) => {
+      setNotice(toNotice(result));
+      if (result.status === "gone") {
+        showCard(null);
+      }
+    },
+    [showCard]
+  );
+
+  useSaveReveal(card, showRefusal);
 
   const showOpenPick = useCallback(async () => {
     try {
       const pick = await getOpenPick();
       if (pick) {
-        setCard((current) => current ?? { pick, recovered: true });
+        showCard({ pick, recovered: true });
       }
     } catch {
       setNotice({ text: "Could not check for an open pick. Reload the page." });
     }
-  }, []);
+  }, [showCard]);
 
   useEffect(() => {
     showOpenPick();
@@ -126,7 +147,7 @@ export function PickProject({
     timers.push(
       setTimeout(
         () => {
-          setCard({ pick: rolling.pick, recovered: false });
+          showCard({ pick: rolling.pick, recovered: false });
           setRolling(null);
           setRollingName("");
         },
@@ -138,7 +159,7 @@ export function PickProject({
         clearTimeout(timer);
       }
     };
-  }, [rolling]);
+  }, [rolling, showCard]);
 
   async function pickProject() {
     setIsAsking(true);
@@ -157,12 +178,12 @@ export function PickProject({
       setNotice(null);
 
       if (result.status === "picked" && result.recovered) {
-        setCard({ pick: result.pick, recovered: true });
+        showCard({ pick: result.pick, recovered: true });
       } else if (result.status === "picked") {
-        setCard(null);
+        showCard(null);
         setRolling({ names: result.previews, pick: result.pick });
       } else if (result.status === "empty") {
-        setCard(null);
+        showCard(null);
         setNotice({ text: "No projects left in the queue." });
       } else {
         setNotice(toNotice(result));
@@ -184,9 +205,11 @@ export function PickProject({
     setIsSaving(false);
     if (result?.status === "saved") {
       setNotice(null);
-      setCard({ pick, recovered: false });
+      showCard({ pick, recovered: false });
+    } else if (result) {
+      showRefusal(result);
     } else {
-      setNotice(result ? toNotice(result) : NO_ANSWER);
+      setNotice(NO_ANSWER);
     }
   }
 
@@ -196,15 +219,17 @@ export function PickProject({
     setIsSaving(false);
     setIsConfirmingDiscard(false);
     if (result?.status === "voided") {
-      setCard(null);
+      showCard(null);
       setNotice({
         text:
           action === "discard"
             ? "Discarded. It will not come back or be archived."
             : "Put back in the queue.",
       });
+    } else if (result) {
+      showRefusal(result);
     } else {
-      setNotice(result ? toNotice(result) : NO_ANSWER);
+      setNotice(NO_ANSWER);
     }
   }
 
@@ -235,7 +260,7 @@ export function PickProject({
         {showReviewArchiveAction ? (
           <ArchiveProjects
             disabled={isBusy}
-            onArchived={() => setCard(null)}
+            onArchived={() => showCard(null)}
             onOpenPick={showOpenPick}
           />
         ) : null}
