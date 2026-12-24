@@ -44,10 +44,11 @@ export function SubmitSuccess({
           time.
         </p>
         <div className="flex flex-col gap-2">
-          <h2 className="text-[1.75rem] leading-tight">
-            Want an extra chance?
-          </h2>
-          <p>One pick every stream comes from the Horde’s Discord.</p>
+          <h2 className="text-[1.75rem] leading-tight">While you wait</h2>
+          <p>
+            Talk about your project with OrcDev and other builders on our
+            Discord.
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-7 gap-y-5">
           <Button asChild size="lg">
