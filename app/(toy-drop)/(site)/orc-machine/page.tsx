@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/toy-drop/skeleton";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { isAdmin } from "@/lib/admin";
 import { getPool } from "@/server/picks";
-import { OrcMachine } from "./orc-machine";
+import { OrcMachine } from "./lazy-machine";
 
 export const metadata: Metadata = { title: "The Orc Machine" };
 

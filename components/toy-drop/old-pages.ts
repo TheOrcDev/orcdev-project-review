@@ -3,14 +3,11 @@
  * fetching them ahead only wastes 8-bit styles and fonts on a phone. Remove an
  * address once its page has moved, and this file with the last one.
  */
-const OLD_PAGES = ["/orc-machine"];
-
-const QUERY_OR_HASH_RE = /[?#]/;
+const OLD_PAGES = ["/orc-machine/old"];
 
 /** For the prefetch prop of a Link: off for old pages, normal for new ones. */
 export function prefetchFor(href: string): false | undefined {
-  const [path] = href.split(QUERY_OR_HASH_RE);
-  return OLD_PAGES.some((page) => path === page || path.startsWith(`${page}/`))
+  return OLD_PAGES.some((page) => href === page || href.startsWith(`${page}/`))
     ? false
     : undefined;
 }
