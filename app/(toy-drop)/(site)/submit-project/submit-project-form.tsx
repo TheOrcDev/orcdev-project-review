@@ -1,7 +1,11 @@
 "use client";
 
-import { useForm, useStore } from "@tanstack/react-form";
-import { useRef, useState } from "react";
+import {
+  type SyntheticEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Button } from "@/components/toy-drop/button";
 import { Card } from "@/components/toy-drop/card";
 import { TextAreaField, TextField } from "@/components/toy-drop/field";
@@ -17,12 +21,7 @@ import { createProject } from "@/server/projects";
 const NOT_SENT =
   "Your project was not sent. Check your connection and try again.";
 
-const emptyProject: ProjectInput = {
-  description: "",
-  githubRepoUrl: "",
-  name: "",
-  xHandle: "",
-};
+type FieldErrors = Partial<Record<ProjectField, string>>;
 
 /** Expected problems come back as a result; a lost connection throws. */
 async function sendProject(
@@ -43,16 +42,55 @@ async function sendProject(
   }
 }
 
+function readProject(form: HTMLFormElement): ProjectInput {
+  const data = new FormData(form);
+  const text = (name: ProjectField) => String(data.get(name) ?? "");
+
+  return {
+    description: text("description"),
+    githubRepoUrl: text("githubRepoUrl"),
+    name: text("name"),
+    xHandle: text("xHandle"),
+  };
+}
+
+function findErrors(project: ProjectInput): FieldErrors {
+  const errors: FieldErrors = {};
+
+  for (const issue of projectRules.safeParse(project).error?.issues ?? []) {
+    errors[issue.path[0] as ProjectField] ??= issue.message;
+  }
+  return errors;
+}
+
+const subscribeToNothing = () => () => undefined;
+
+/** False until the scripts have loaded, which can take a while on a phone. */
+function useReady() {
+  return useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false
+  );
+}
+
+/**
+ * The browser keeps the text, not React: whatever someone typed before the
+ * scripts loaded still counts.
+ */
 export function SubmitProjectForm({
   onSubmitted,
 }: {
   onSubmitted: (projectName: string) => void;
 }) {
   const formElement = useRef<HTMLFormElement>(null);
-  const [failure, setFailure] =
-    useState<Extract<CreateProjectResult, { ok: false }>>();
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [message, setMessage] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const ready = useReady();
 
-  function focusFirstError() {
+  function showErrors(fieldErrors: FieldErrors) {
+    setErrors(fieldErrors);
     requestAnimationFrame(() => {
       formElement.current
         ?.querySelector<HTMLElement>('[aria-invalid="true"]')
@@ -60,64 +98,57 @@ export function SubmitProjectForm({
     });
   }
 
-  const form = useForm({
-    defaultValues: emptyProject,
-    onSubmit: async ({ value }) => {
-      setFailure(undefined);
-      const result = await sendProject(value);
+  async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) {
+      return;
+    }
 
-      if (result.ok) {
-        onSubmitted(value.name.trim());
-        return;
+    const project = readProject(event.currentTarget);
+    const fieldErrors = findErrors(project);
+    setMessage(undefined);
+
+    if (Object.keys(fieldErrors).length > 0) {
+      showErrors(fieldErrors);
+      return;
+    }
+
+    setErrors({});
+    setBusy(true);
+    const result = await sendProject(project);
+    setBusy(false);
+
+    if (result.ok) {
+      onSubmitted(project.name.trim());
+      return;
+    }
+    setMessage(result.message);
+    if (result.fields) {
+      showErrors(result.fields);
+    }
+  }
+
+  function fieldProps(name: ProjectField) {
+    function check() {
+      if (formElement.current) {
+        const { [name]: error } = findErrors(readProject(formElement.current));
+        setErrors((current) => ({ ...current, [name]: error }));
       }
-      setFailure(result);
-      if (result.fields) {
-        focusFirstError();
-      }
-    },
-    onSubmitInvalid: focusFirstError,
-    validators: { onChange: projectRules },
-  });
+    }
 
-  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
-  const triedToSubmit = useStore(
-    form.store,
-    (state) => state.submissionAttempts > 0
-  );
-
-  function renderField(
-    name: ProjectField,
-    render: (props: {
-      error: (string | undefined)[];
-      name: string;
-      onBlur: () => void;
-      onChange: (event: { target: { value: string } }) => void;
-      value: string;
-    }) => React.ReactNode
-  ) {
-    return (
-      <form.Field name={name}>
-        {({ handleBlur, handleChange, state }) =>
-          render({
-            // Nobody wants to be corrected halfway through a word.
-            error:
-              state.meta.isBlurred || triedToSubmit
-                ? [
-                    ...state.meta.errors.map((issue) => issue?.message),
-                    failure?.fields?.[name],
-                  ]
-                : [],
-            name,
-            onBlur: handleBlur,
-            onChange: (event) => {
-              setFailure(undefined);
-              handleChange(event.target.value);
-            },
-            value: state.value,
-          })
+    return {
+      error: errors[name],
+      name,
+      onBlur: check,
+      onChange: () => {
+        setMessage(undefined);
+        // Nobody wants to be corrected halfway through a word, so typing only
+        // updates an error that is already there.
+        if (errors[name]) {
+          check();
         }
-      </form.Field>
-    );
+      },
+    };
   }
 
   return (
@@ -126,62 +157,53 @@ export function SubmitProjectForm({
         aria-label="Submit your project"
         className="flex flex-col gap-6"
         noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          form.handleSubmit();
-        }}
+        onSubmit={handleSubmit}
         ref={formElement}
       >
-        {renderField("name", (props) => (
-          <TextField
-            autoComplete="off"
-            label="Project name"
-            placeholder="open source project"
-            {...props}
-          />
-        ))}
-        {renderField("githubRepoUrl", (props) => (
-          <TextField
-            autoCapitalize="none"
-            autoComplete="url"
-            hint="Must be a public repository hosted on GitHub."
-            inputMode="url"
-            label="GitHub repository URL"
-            placeholder="github.com/username/repo"
-            spellCheck={false}
-            {...props}
-          />
-        ))}
-        {renderField("description", (props) => (
-          <TextAreaField
-            hint="Be descriptive: this helps during the livestream review."
-            label="Project description"
-            placeholder="A brief description of your project..."
-            {...props}
-          />
-        ))}
-        {renderField("xHandle", (props) => (
-          <TextField
-            autoCapitalize="none"
-            autoComplete="off"
-            hint="So we can tag you if your project is picked."
-            label="X handle (optional)"
-            placeholder="@username"
-            spellCheck={false}
-            {...props}
-          />
-        ))}
-        {failure ? <Notice tone="error">{failure.message}</Notice> : null}
+        <TextField
+          autoComplete="off"
+          label="Project name"
+          placeholder="open source project"
+          {...fieldProps("name")}
+        />
+        <TextField
+          autoCapitalize="none"
+          autoComplete="url"
+          hint="Must be a public repository hosted on GitHub."
+          inputMode="url"
+          label="GitHub repository URL"
+          placeholder="github.com/username/repo"
+          spellCheck={false}
+          {...fieldProps("githubRepoUrl")}
+        />
+        <TextAreaField
+          hint="Be descriptive: this helps during the livestream review."
+          label="Project description"
+          placeholder="A brief description of your project..."
+          {...fieldProps("description")}
+        />
+        <TextField
+          autoCapitalize="none"
+          autoComplete="off"
+          hint="So we can tag you if your project is picked."
+          label="X handle (optional)"
+          placeholder="@username"
+          spellCheck={false}
+          {...fieldProps("xHandle")}
+        />
+        {message ? <Notice tone="error">{message}</Notice> : null}
         <Button
-          busy={isSubmitting}
+          busy={busy}
           className="w-full sm:w-fit"
+          // Without scripts, a press would reload the page and lose the text.
+          disabled={!ready}
           // Leaving a field can show its error, which would push this button
           // away from under the pointer and lose the click.
           onMouseDown={(event) => event.preventDefault()}
           size="lg"
           type="submit"
         >
-          {isSubmitting ? "Dropping it in…" : "Drop it in the box"}
+          {busy ? "Dropping it in…" : "Drop it in the box"}
         </Button>
       </form>
     </Card>

@@ -21,7 +21,7 @@ export function Notice({
   return (
     <div
       className={cn(
-        "flex flex-col gap-1.5 rounded-2xl border-2 px-5 py-4 text-ink",
+        "flex min-w-0 flex-col gap-1.5 rounded-2xl border-2 px-5 py-4 text-ink",
         noticeClass[tone],
         className
       )}

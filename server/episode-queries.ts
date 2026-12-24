@@ -9,7 +9,7 @@ import type { EpisodeStatus } from "@/lib/episode-rules";
 
 export const EPISODES_TAG = "episodes";
 
-/** How long the landing page looks back at a stream, from its start time. */
+/** How long the landing page looks back at a stream, from `startsAt`. */
 const AFTER_STREAM_MS = 3 * 24 * 60 * 60 * 1000;
 
 export interface Episode {
@@ -74,7 +74,9 @@ export function toStreamState(all: Episode[], now: number): StreamState {
       .at(0) ?? null;
   const ended = all.find(
     (episode) =>
-      episode.status === "ended" && startOf(episode) > now - AFTER_STREAM_MS
+      episode.status === "ended" &&
+      startOf(episode) <= now &&
+      startOf(episode) > now - AFTER_STREAM_MS
   );
 
   return ended

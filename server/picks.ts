@@ -26,6 +26,8 @@ const voidAction = z.enum(["put_back", "discard"]);
 
 export interface Pick {
   id: string;
+  /** Projects in the pool when it was drawn, for "1 of 60". */
+  poolSize: number;
   project: PickedProject;
 }
 
@@ -33,6 +35,15 @@ interface Failure {
   message: string;
   status: "error" | "unauthorized";
 }
+
+/** The pick was undone, archived or never existed: take its card away. */
+interface Gone {
+  message: string;
+  status: "gone";
+}
+
+export type MarkRevealedResult = { status: "saved" } | Gone | Failure;
+export type VoidPickResult = { status: "voided" } | Gone | Failure;
 
 export type StartPickResult =
   | {
@@ -68,6 +79,7 @@ function failure(error: unknown, message: string): Failure {
   };
 }
 
+const isInPool = and(isNull(projects.deletedAt), isNull(projects.resetDate));
 const isOpen = and(isNull(picks.revealedAt), isNull(picks.voidedAt));
 
 /**
@@ -164,7 +176,7 @@ export async function startPick(
       const pool = await db
         .select({ id: projects.id, name: projects.name })
         .from(projects)
-        .where(and(isNull(projects.deletedAt), isNull(projects.resetDate)))
+        .where(isInPool)
         .orderBy(asc(projects.id));
       const ticket = pool.length > 0 ? randomInt(pool.length) : 0;
       const drawn = pool.at(ticket);
@@ -189,7 +201,7 @@ export async function startPick(
       }
       if (pick) {
         return {
-          pick: { id: pick.id, project: pick.project },
+          pick: { id: pick.id, poolSize: pick.poolSize, project: pick.project },
           previews: somePreviews(
             pool
               .filter((project) => project.id !== pick.projectId)
@@ -213,6 +225,14 @@ export async function startPick(
   }
 }
 
+/** What is in the box, for the claw. Without names: nobody sees those early. */
+export async function getPool(): Promise<{ id: string }[]> {
+  if (!(await isAdmin())) {
+    return [];
+  }
+  return db.select({ id: projects.id }).from(projects).where(isInPool);
+}
+
 /** The pick that was drawn but not shown yet, for example after a reload. */
 export async function getOpenPick(): Promise<Pick | null> {
   if (!(await isAdmin())) {
@@ -221,7 +241,11 @@ export async function getOpenPick(): Promise<Pick | null> {
 
   try {
     const [pick] = await db
-      .select({ id: picks.id, project: picks.project })
+      .select({
+        id: picks.id,
+        poolSize: picks.poolSize,
+        project: picks.project,
+      })
       .from(picks)
       .where(isOpen)
       .limit(1);
@@ -235,15 +259,29 @@ export async function getOpenPick(): Promise<Pick | null> {
 }
 
 /** Closes a pick once its card is shown. Safe to repeat. */
-export async function markRevealed(
-  id: string
-): Promise<{ status: "saved" } | Failure> {
+export async function markRevealed(id: string): Promise<MarkRevealedResult> {
   if (!(await isAdmin())) {
     return UNAUTHORIZED;
   }
 
   try {
-    await db.batch([takeLock(), closePick(uuid.parse(id))]);
+    const pickId = uuid.parse(id);
+    const [, , [pick]] = await db.batch([
+      takeLock(),
+      closePick(pickId),
+      db
+        .select({ voidedAt: picks.voidedAt })
+        .from(picks)
+        .where(eq(picks.id, pickId)),
+    ]);
+    if (!pick || pick.voidedAt) {
+      return {
+        message: pick
+          ? "This pick was already undone."
+          : "This pick does not exist.",
+        status: "gone",
+      };
+    }
     // No cache refresh here: public pages show it after the delay by themselves.
     return { status: "saved" };
   } catch (error) {
@@ -259,7 +297,7 @@ export async function voidPick(
   id: string,
   action: "put_back" | "discard",
   reason?: string
-): Promise<{ status: "voided" } | Failure> {
+): Promise<VoidPickResult> {
   if (!(await isAdmin())) {
     return UNAUTHORIZED;
   }
@@ -297,7 +335,7 @@ export async function voidPick(
         message: pick?.voidAction
           ? "This pick was already undone."
           : "This pick can no longer be undone.",
-        status: "error",
+        status: "gone",
       };
     }
     updateTag(PROJECTS_TAG);
@@ -383,7 +421,10 @@ export async function archiveStreamProjects(
         stamped AS (
           UPDATE ${picks} SET
             archived_at = now(),
-            episode_number = (SELECT max(batch) FROM reviewed_insert)
+            episode_number = CASE
+              WHEN ${picks.voidedAt} IS NULL
+              THEN (SELECT max(batch) FROM reviewed_insert)
+            END
           WHERE ${picks.archivedAt} IS NULL AND EXISTS (SELECT 1 FROM ready)
         ),
         emptied AS (
