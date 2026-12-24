@@ -1,30 +1,17 @@
 import type { ComponentType } from "react";
 
-/** Where the whole still lies inside the claw's parent, cropped parts included. */
-export interface StillBox {
-  height: number;
-  /** The upright phone picture of the pile, taken with its own camera. */
-  isTall: boolean;
-  left: number;
-  top: number;
-  width: number;
-}
-
-/** Toys in the still: 0 to 5 exactly, about 9, about 20, or a full pile. */
-export type ToysShown = number | "pile";
-
 /** What the landing page gives the live claw, and what it expects back. */
 export interface IdleClawProps {
+  /** Pixels of the canvas above the window, where the cable runs. */
+  bleedTop: number;
+  /** Projects in the queue, never their names. Can change while mounted. */
+  count: number;
   /** No WebGL, a lost context or any other error: the still comes back. */
   onFail: () => void;
   /** The first real frame is drawn, so the still can fade out. */
   onReady: () => void;
   /** Off screen or in a hidden tab: stop drawing, keep the scene. */
   paused: boolean;
-  /** In CSS pixels. Changes with the window. */
-  still: StillBox;
-  /** What the still shows. Can change while mounted. */
-  toys: ToysShown;
 }
 
 /**

@@ -4,19 +4,12 @@ import {
   Component,
   type ComponentType,
   type ReactNode,
-  useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
 import { cn } from "@/lib/utils";
-import {
-  type IdleClawProps,
-  loadLiveClaw,
-  type StillBox,
-  type ToysShown,
-} from "./live-claw";
+import { type IdleClawProps, loadLiveClaw } from "./live-claw";
 
 const READY_WITHIN_MS = 15_000;
 const PHONE_QUERY = "(max-width: 767px)";
@@ -25,7 +18,6 @@ const CALM_QUERY = "(prefers-reduced-motion: reduce)";
 const PHONE_BLEED = 110;
 const MAX_BLEED = 600;
 
-type Box = Omit<StillBox, "isTall">;
 type Phase = "still" | "loading" | "live" | "failed";
 
 /** A crash in the 3D code must never take the page down with it. */
@@ -46,15 +38,6 @@ class ClawBoundary extends Component<
   render() {
     return this.state.hasFailed ? null : this.props.children;
   }
-}
-
-function isSameBox(a: Box, b: Box): boolean {
-  return (
-    a.height === b.height &&
-    a.left === b.left &&
-    a.top === b.top &&
-    a.width === b.width
-  );
 }
 
 function wantsStill(): boolean {
@@ -79,17 +62,14 @@ function afterPageLoad(run: () => void): () => void {
  */
 export function ClawStage({
   children,
-  toys,
+  count,
 }: {
-  /** The still, with one img in it. */
   children: ReactNode;
-  toys: ToysShown;
+  count: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("still");
   const [bleedTop, setBleedTop] = useState(0);
-  const [picture, setPicture] = useState<Box | null>(null);
-  const [isPhone, setIsPhone] = useState(false);
   const [isSeen, setIsSeen] = useState(false);
   const [isTabHidden, setIsTabHidden] = useState(false);
   const [Claw, setClaw] = useState<ComponentType<IdleClawProps> | null>(null);
@@ -97,9 +77,8 @@ export function ClawStage({
   // Load once: after the page itself, and only when the window is on screen.
   useEffect(() => {
     const element = box.current;
-    const image = element?.querySelector("img");
     const load = loadLiveClaw;
-    if (!(load && element && image) || wantsStill()) {
+    if (!(load && element) || wantsStill()) {
       return;
     }
 
@@ -135,26 +114,13 @@ export function ClawStage({
     const cancel = afterPageLoad(() => watcher.observe(element));
 
     const measure = () => {
-      const frame = element.getBoundingClientRect();
-      const shown = image.getBoundingClientRect();
-      const isNarrow = matchMedia(PHONE_QUERY).matches;
-      const bleed = Math.round(
-        Math.min(frame.top + window.scrollY, isNarrow ? PHONE_BLEED : MAX_BLEED)
-      );
-      setBleedTop(bleed);
-      setIsPhone(isNarrow);
-      const next = {
-        height: shown.height,
-        left: shown.left - frame.left,
-        top: shown.top - frame.top + bleed,
-        width: shown.width,
-      };
-      setPicture((now) => (now && isSameBox(now, next) ? now : next));
+      const top = element.getBoundingClientRect().top + window.scrollY;
+      const limit = matchMedia(PHONE_QUERY).matches ? PHONE_BLEED : MAX_BLEED;
+      setBleedTop(Math.round(Math.min(top, limit)));
     };
     const sizes = new ResizeObserver(measure);
     sizes.observe(document.body);
     sizes.observe(element);
-    sizes.observe(image);
 
     const onVisibility = () => setIsTabHidden(document.hidden);
     document.addEventListener("visibilitychange", onVisibility);
@@ -177,18 +143,6 @@ export function ClawStage({
     };
   }, []);
 
-  // The same objects until something really changes, so the claw can rely on
-  // them in its effects.
-  const onReady = useCallback(
-    () => setPhase((now) => (now === "loading" ? "live" : now)),
-    []
-  );
-  const onFail = useCallback(() => setPhase("failed"), []);
-  const isTall = isPhone && toys === "pile";
-  const still = useMemo(
-    () => (picture ? { ...picture, isTall } : null),
-    [picture, isTall]
-  );
   const isLive = phase === "live";
 
   return (
@@ -201,7 +155,7 @@ export function ClawStage({
       >
         {children}
       </div>
-      {Claw && still && phase !== "failed" ? (
+      {Claw && phase !== "failed" ? (
         <div
           aria-hidden
           className={cn(
@@ -210,13 +164,15 @@ export function ClawStage({
           )}
           style={{ top: -bleedTop }}
         >
-          <ClawBoundary onFail={onFail}>
+          <ClawBoundary onFail={() => setPhase("failed")}>
             <Claw
-              onFail={onFail}
-              onReady={onReady}
+              bleedTop={bleedTop}
+              count={count}
+              onFail={() => setPhase("failed")}
+              onReady={() =>
+                setPhase((now) => (now === "loading" ? "live" : now))
+              }
               paused={!isSeen || isTabHidden}
-              still={still}
-              toys={toys}
             />
           </ClawBoundary>
         </div>
