@@ -36,6 +36,15 @@ interface Failure {
   status: "error" | "unauthorized";
 }
 
+/** The pick was undone, archived or never existed: take its card away. */
+interface Gone {
+  message: string;
+  status: "gone";
+}
+
+export type MarkRevealedResult = { status: "saved" } | Gone | Failure;
+export type VoidPickResult = { status: "voided" } | Gone | Failure;
+
 export type StartPickResult =
   | {
       pick: Pick;
@@ -250,15 +259,29 @@ export async function getOpenPick(): Promise<Pick | null> {
 }
 
 /** Closes a pick once its card is shown. Safe to repeat. */
-export async function markRevealed(
-  id: string
-): Promise<{ status: "saved" } | Failure> {
+export async function markRevealed(id: string): Promise<MarkRevealedResult> {
   if (!(await isAdmin())) {
     return UNAUTHORIZED;
   }
 
   try {
-    await db.batch([takeLock(), closePick(uuid.parse(id))]);
+    const pickId = uuid.parse(id);
+    const [, , [pick]] = await db.batch([
+      takeLock(),
+      closePick(pickId),
+      db
+        .select({ voidedAt: picks.voidedAt })
+        .from(picks)
+        .where(eq(picks.id, pickId)),
+    ]);
+    if (!pick || pick.voidedAt) {
+      return {
+        message: pick
+          ? "This pick was already undone."
+          : "This pick does not exist.",
+        status: "gone",
+      };
+    }
     // No cache refresh here: public pages show it after the delay by themselves.
     return { status: "saved" };
   } catch (error) {
@@ -274,7 +297,7 @@ export async function voidPick(
   id: string,
   action: "put_back" | "discard",
   reason?: string
-): Promise<{ status: "voided" } | Failure> {
+): Promise<VoidPickResult> {
   if (!(await isAdmin())) {
     return UNAUTHORIZED;
   }
@@ -312,7 +335,7 @@ export async function voidPick(
         message: pick?.voidAction
           ? "This pick was already undone."
           : "This pick can no longer be undone.",
-        status: "error",
+        status: "gone",
       };
     }
     updateTag(PROJECTS_TAG);
@@ -398,7 +421,10 @@ export async function archiveStreamProjects(
         stamped AS (
           UPDATE ${picks} SET
             archived_at = now(),
-            episode_number = (SELECT max(batch) FROM reviewed_insert)
+            episode_number = CASE
+              WHEN ${picks.voidedAt} IS NULL
+              THEN (SELECT max(batch) FROM reviewed_insert)
+            END
           WHERE ${picks.archivedAt} IS NULL AND EXISTS (SELECT 1 FROM ready)
         ),
         emptied AS (
