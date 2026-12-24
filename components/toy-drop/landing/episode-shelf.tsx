@@ -39,7 +39,7 @@ export function EpisodeShelf({
             ? "1 episode on the shelf"
             : `${episodes.length} episodes on the shelf`}
         </h2>
-        <TextLink href="/reviewed-projects">Browse them all</TextLink>
+        <TextLink href="/episodes">Browse them all</TextLink>
       </div>
       <ul className="flex items-end gap-1 border-wood border-b-[18px] shadow-[0_14px_18px_-8px_#7a4a0088] md:gap-[5px]">
         {episodes.slice(0, SHELF_SIZE).map((episode, index) => (
@@ -59,7 +59,7 @@ export function EpisodeShelf({
                 spineClass[episode.number % spineClass.length],
                 spineHeight[(episode.number * HEIGHT_STEP) % spineHeight.length]
               )}
-              href={`/reviewed-projects#episode-${episode.number}`}
+              href={`/episodes#episode-${episode.number}`}
               prefetch={false}
             >
               {episode.number}
