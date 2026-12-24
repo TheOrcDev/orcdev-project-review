@@ -1,3 +1,4 @@
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClawHandle } from "@/components/claw/claw-machine";
 import type { ClawToy, ClawWinner } from "@/components/claw/types";
@@ -6,6 +7,7 @@ import {
   getPool,
   markRevealed,
   type Pick,
+  type PickKind,
   startPick,
   voidPick,
 } from "@/server/picks";
@@ -31,6 +33,18 @@ const toNotice = (failure: { message: string; status: string }) => ({
   text: failure.message,
 });
 
+const HORDE_IS_EMPTY: PickNotice = {
+  text: "Nobody who joined in is left in the box. Nothing was drawn, and the next pick is a normal one.",
+};
+
+function toOdds({ kind, poolSize }: Pick): string {
+  if (kind === "main") {
+    return `1 of ${poolSize}`;
+  }
+  const makers = poolSize === 1 ? "1 maker" : `${poolSize} makers`;
+  return `Horde pick, drawn from ${makers} who joined in`;
+}
+
 function toWinner({ isRecovered, pick }: ShownPick): ClawWinner {
   const { description, githubRepoUrl, id, name, xHandle } = pick.project;
   const repo = githubRepoUrl.replace(PROTOCOL_RE, "");
@@ -41,7 +55,7 @@ function toWinner({ isRecovered, pick }: ShownPick): ClawWinner {
       label: `@${xHandle}`,
     });
   }
-  const odds = `1 of ${pick.poolSize}`;
+  const odds = toOdds(pick);
   return {
     description,
     id,
@@ -95,10 +109,12 @@ function useSaveReveal(
 /** Real picks for the claw. The server draws, and it never draws twice. */
 export function usePicks(firstPool: readonly ClawToy[]) {
   const claw = useRef<ClawHandle | null>(null);
+  const router = useRouter();
   const [pool, setPool] = useState(firstPool);
   const [shown, setShown] = useState<ShownPick | null>(null);
   const [notice, setNotice] = useState<PickNotice | null>(null);
   const [isPicking, setIsPicking] = useState(false);
+  const [nextKind, setNextKind] = useState<PickKind>("main");
   const [isSaving, setIsSaving] = useState(false);
   // Kept after a lost answer, so trying again returns the same pick.
   const requestId = useRef<string | null>(null);
@@ -153,7 +169,8 @@ export function usePicks(firstPool: readonly ClawToy[]) {
     requestId.current ??= crypto.randomUUID();
     const result = await startPick(
       requestId.current,
-      shown?.pick.id ?? null
+      shown?.pick.id ?? null,
+      nextKind
     ).catch(() => null);
 
     if (result?.status === "picked") {
@@ -166,6 +183,16 @@ export function usePicks(firstPool: readonly ClawToy[]) {
       throw new Error(NO_ANSWER.text);
     }
     requestId.current = null;
+    if (result.status === "horde_done") {
+      setNextKind("main");
+      setNotice({ text: result.message });
+      return null;
+    }
+    if (result.status === "empty" && nextKind === "horde") {
+      setNextKind("main");
+      setNotice(HORDE_IS_EMPTY);
+      return null;
+    }
     if (result.status === "empty") {
       setShown(null);
       setPool([]);
@@ -178,7 +205,10 @@ export function usePicks(firstPool: readonly ClawToy[]) {
   function onReveal(winner: ClawWinner) {
     setShown(coming.current);
     setIsPicking(false);
+    setNextKind("main");
     setPool((toys) => toys.filter(({ id }) => id !== winner.id));
+    // A Horde pick closes the word, so its controls need the new state.
+    router.refresh();
     requestId.current = null;
     coming.current = null;
   }
@@ -226,12 +256,14 @@ export function usePicks(firstPool: readonly ClawToy[]) {
     claw,
     isBusy: isPicking || isSaving,
     keep,
+    nextKind,
     notice,
     onArchived,
     onReveal,
     onStart,
     pool,
     refreshPool,
+    setNextKind,
     showOpenPick,
     shown,
     undo,

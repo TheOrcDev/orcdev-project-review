@@ -48,7 +48,9 @@ Projects are selected **randomly** for each livestream using "The Orc Machine" -
 - Selected projects are reviewed during the livestream
 - After review, projects are archived by batch
 
-This ensures a fair and unbiased selection process, giving every submitted project an equal chance to be featured.
+Every submitted project has the same chance in these picks.
+
+Once per stream there can also be a **Horde pick**, drawn only from makers who joined in. To join in, type the secret word you hear on stream on the [Horde pick page](https://review.orcdev.com/join). The [rules](https://review.orcdev.com/rules) explain it in plain words. Stars, follows and joining our Discord never change your chances.
 
 ## Reviewed Projects
 

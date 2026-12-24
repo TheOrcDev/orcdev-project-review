@@ -38,7 +38,7 @@ export function ShowWord() {
 
   return (
     <>
-      <Button busy={busy} onClick={handleClick} variant="secondary">
+      <Button busy={busy} onClick={handleClick} size="sm" variant="secondary">
         {word ? "Hide the word" : "Show the word"}
       </Button>
       <div className="w-full empty:hidden" role="status">

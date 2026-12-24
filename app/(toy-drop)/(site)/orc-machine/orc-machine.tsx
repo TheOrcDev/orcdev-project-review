@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ClawMachine } from "@/components/claw/claw-machine";
 import { CLAW_DEFAULTS } from "@/components/claw/settings";
 import type { ClawToy } from "@/components/claw/types";
@@ -12,17 +12,26 @@ import { RandomNumber } from "./random-number";
 import { usePicks } from "./use-picks";
 
 /** The claw with real picks, and a closed drawer with everything else. */
-export function OrcMachine({ firstPool }: { firstPool: readonly ClawToy[] }) {
+export function OrcMachine({
+  children,
+  firstPool,
+}: {
+  /** More for the drawer. */
+  children?: ReactNode;
+  firstPool: readonly ClawToy[];
+}) {
   const {
     claw,
     isBusy,
     keep,
+    nextKind,
     notice,
     onArchived,
     onReveal,
     onStart,
     pool,
     refreshPool,
+    setNextKind,
     showOpenPick,
     shown,
     undo,
@@ -42,6 +51,12 @@ export function OrcMachine({ firstPool }: { firstPool: readonly ClawToy[] }) {
           ref={claw}
         />
       </div>
+
+      {nextKind === "horde" ? (
+        <Notice role="status" title="The next pick is the Horde pick.">
+          <p>Only projects of makers who joined in can come up.</p>
+        </Notice>
+      ) : null}
 
       {notice ? (
         <Notice role="alert">
@@ -97,6 +112,27 @@ export function OrcMachine({ firstPool }: { firstPool: readonly ClawToy[] }) {
               <p>Nothing to undo.</p>
             )}
           </section>
+          <section className="flex flex-col items-start gap-3">
+            <h2 className="text-xl">Horde pick</h2>
+            <p>
+              One pick per stream, only from makers who joined in. It also
+              closes the word.
+            </p>
+            <Button
+              aria-pressed={nextKind === "horde"}
+              busy={isBusy}
+              onClick={() =>
+                setNextKind(nextKind === "horde" ? "main" : "horde")
+              }
+              size="sm"
+              variant="secondary"
+            >
+              {nextKind === "horde"
+                ? "Make it a normal pick"
+                : "Make the next pick the Horde pick"}
+            </Button>
+          </section>
+          {children}
           <ArchiveStream
             isBusy={isBusy}
             onArchived={onArchived}

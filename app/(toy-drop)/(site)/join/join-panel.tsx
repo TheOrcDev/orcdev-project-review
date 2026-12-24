@@ -13,24 +13,27 @@ import { Card } from "@/components/toy-drop/card";
 import { TextField } from "@/components/toy-drop/field";
 import { Notice } from "@/components/toy-drop/notice";
 import { TextLink } from "@/components/toy-drop/text-link";
+import type { JoinHordeReason, JoinHordeResult } from "@/lib/horde-rules";
 import { joinHorde } from "@/server/horde";
 import { TimeLeft } from "./time-left";
 
-type Failure = Extract<Awaited<ReturnType<typeof joinHorde>>, { ok: false }>;
+type Failure = Extract<JoinHordeResult, { ok: false }>;
 
-const NOT_SENT: Pick<Failure, "message"> = {
+const NOT_SENT: Failure = {
   message: "That was not sent. Check your connection and try again.",
+  ok: false,
+  reason: "error",
 };
 
-function NextStep({ reason }: { reason?: Failure["reason"] }) {
-  if (reason === "not_in_queue") {
-    return <TextLink href="/submit-project">Submit it first</TextLink>;
-  }
-  if (reason === "signed_out") {
-    return <TextLink href="/login?callbackURL=/join">Sign in again</TextLink>;
-  }
-  return null;
-}
+/** The box a problem belongs to. Other problems show above the button. */
+const FIELD_OF: Partial<Record<JoinHordeReason, "githubRepoUrl" | "word">> = {
+  not_in_queue: "githubRepoUrl",
+  project_already_in: "githubRepoUrl",
+  wrong_word: "word",
+};
+
+/** The page itself has news: who joined in, or that the word is closed. */
+const REFRESH_AFTER = new Set<JoinHordeReason>(["closed", "person_already_in"]);
 
 function Joined({ name, takeFocus }: { name: string; takeFocus: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -68,13 +71,18 @@ export function JoinPanel({
   secondsLeft: number;
 }) {
   const router = useRouter();
-  const [failure, setFailure] = useState<Partial<Failure>>();
+  const [failure, setFailure] = useState<Failure>();
   const [sent, setSent] = useState(false);
   const [busy, startSending] = useTransition();
 
+  const reason = failure ? failure.reason : null;
+  const field = reason ? FIELD_OF[reason] : undefined;
+  const fieldError = failure && field ? { [field]: failure.message } : {};
+
   function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
 
     startSending(async () => {
       setFailure(undefined);
@@ -85,8 +93,12 @@ export function JoinPanel({
         });
         if (!result.ok) {
           setFailure(result);
+          const problem = FIELD_OF[result.reason];
+          if (problem) {
+            form.querySelector<HTMLElement>(`[name="${problem}"]`)?.focus();
+          }
           // The page then shows the project this person joined in with.
-          if (result.reason === "person_already_in") {
+          if (REFRESH_AFTER.has(result.reason)) {
             router.refresh();
           }
           return;
@@ -118,7 +130,7 @@ export function JoinPanel({
         <TextField
           autoCapitalize="none"
           autoComplete="off"
-          error={failure?.fields?.word}
+          error={fieldError.word}
           hint="Capital letters and extra spaces don’t matter."
           label="The secret word"
           name="word"
@@ -127,18 +139,26 @@ export function JoinPanel({
         <TextField
           autoCapitalize="none"
           autoComplete="url"
-          error={failure?.fields?.githubRepoUrl}
-          hint="The same link you submitted."
+          error={fieldError.githubRepoUrl}
+          hint={
+            reason === "not_in_queue" ? (
+              <TextLink href="/submit-project">Submit it first</TextLink>
+            ) : (
+              "The same link you submitted."
+            )
+          }
           inputMode="url"
           label="GitHub repository URL"
           name="githubRepoUrl"
           placeholder="github.com/username/repo"
           spellCheck={false}
         />
-        {failure?.message ? (
+        {failure && !field ? (
           <Notice className="items-start" tone="error">
             <p>{failure.message}</p>
-            <NextStep reason={failure.reason} />
+            {failure.reason === "signed_out" ? (
+              <TextLink href="/login?callbackURL=/join">Sign in again</TextLink>
+            ) : null}
           </Notice>
         ) : null}
         <Button

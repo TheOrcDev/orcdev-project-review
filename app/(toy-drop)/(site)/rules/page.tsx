@@ -7,6 +7,10 @@ export const metadata: Metadata = {
   title: "The rules | OrcDev Project Review",
 };
 
+/** Placeholders: OrcDev must confirm both before this page goes live. */
+const RUN_BY = "[name]";
+const CONTACT = "[contact address]";
+
 const headingClass = "text-[1.75rem] leading-tight";
 const listClass = "flex list-disc flex-col gap-2 pl-6";
 
@@ -74,6 +78,14 @@ export default function RulesPage() {
           voting. When you join in, we also store which project you entered.
           After the stream, when the queue is archived, that entry is no longer
           linked to your account.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className={headingClass}>Who runs this</h2>
+        <p>
+          The Orc Machine is run by {RUN_BY}. Questions, or want your entry
+          removed? Contact: {CONTACT}.
         </p>
       </section>
 

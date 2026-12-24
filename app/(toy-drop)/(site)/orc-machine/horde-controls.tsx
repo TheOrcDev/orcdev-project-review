@@ -2,12 +2,17 @@ import { getHordeAdmin } from "@/server/horde-queries";
 import { secondsUntil } from "../join/seconds-until";
 import { HordeWord } from "./horde-word";
 
-/** The secret word for the Horde pick. The draw is on the Orc Machine page. */
+/**
+ * The secret word for the Horde pick. This page is on stream, so `inDraw` stays
+ * out of it: fewer numbers, fewer hints about who was picked.
+ */
 export async function HordeControls() {
-  // `inDraw` stays out of this page: it is on stream, and a drop would give
-  // away a pick before its reveal.
-  const { closesAt, entries, hasWord, isDrawn, isOpen } = await getHordeAdmin();
+  const state = await getHordeAdmin();
+  if (!state) {
+    return null;
+  }
 
+  const { closesAt, entries, hasWord, isDrawn, isOpen } = state;
   return (
     <HordeWord
       entries={entries}

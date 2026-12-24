@@ -17,6 +17,8 @@ export const footerLinks: NavLink[] = [
   { href: "/episodes#livestreams", label: "Livestreams" },
   { href: "/orc-machine", label: "The Orc Machine" },
   { href: "/vote", label: "Vote" },
+  { href: "/join", label: "Horde pick" },
+  { href: "/rules", label: "Rules" },
   { href: "/stats", label: "Stats" },
   { href: "/login", label: "Sign in" },
   { href: "/admin", label: "Admin" },

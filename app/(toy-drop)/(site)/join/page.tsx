@@ -19,13 +19,20 @@ const STEPS = [
 
 export default function JoinPage() {
   return (
-    <Page className="gap-10 lg:grid lg:grid-cols-2 lg:items-start lg:gap-16">
-      <div className="flex min-w-0 flex-col items-start gap-8">
-        <PageHeader
-          intro="One pick every stream comes from makers who joined in."
-          title="The Horde pick"
-        />
-        <ol className="flex max-w-[44ch] list-decimal flex-col gap-3 pl-6 marker:font-display">
+    <Page className="gap-8 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-16">
+      <PageHeader
+        intro="One pick every stream comes from makers who joined in."
+        title="The Horde pick"
+      />
+      {/* Before the steps: the word is open for minutes only. */}
+      <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <Suspense fallback={<Skeleton className="h-80" />}>
+          <JoinArea />
+        </Suspense>
+      </div>
+      <section className="flex max-w-[44ch] flex-col gap-4">
+        <h2 className="text-[1.75rem] leading-tight">How it works</h2>
+        <ol className="flex list-decimal flex-col gap-3 pl-6 marker:font-display">
           {STEPS.map((step) => (
             <li className="pl-2" key={step}>
               {step}
@@ -35,10 +42,7 @@ export default function JoinPage() {
         <p>
           Joining in is free. <TextLink href="/rules">Read the rules</TextLink>
         </p>
-      </div>
-      <Suspense fallback={<Skeleton className="h-80" />}>
-        <JoinArea />
-      </Suspense>
+      </section>
     </Page>
   );
 }

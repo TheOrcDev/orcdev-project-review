@@ -50,6 +50,11 @@ export function SubmitSuccess({
             Discord.
           </p>
         </div>
+        <p>
+          On stream there is also one{" "}
+          <TextLink href="/join">Horde pick</TextLink>, only for makers who join
+          in. Listen for the secret word.
+        </p>
         <div className="flex flex-wrap items-center gap-x-7 gap-y-5">
           <Button asChild size="lg">
             <a

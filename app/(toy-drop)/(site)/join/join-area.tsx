@@ -51,24 +51,15 @@ export async function JoinArea() {
   const isLive = stream.phase === "live";
   return (
     <Card className="flex flex-col items-start gap-5">
-      {state.closesAt ? (
-        <>
-          <h2 className="text-3xl leading-tight">The word is closed.</h2>
-          <p>
-            No worries: every project in the queue still has the same chance in
-            all the other picks.
-          </p>
-        </>
-      ) : (
-        <>
-          <h2 className="text-3xl leading-tight">No word is open yet.</h2>
-          <p>
-            {isLive
-              ? "OrcDev is live. Listen for the word: this page opens by itself."
-              : "The word comes during the next stream. Submit your project now, so it is ready."}
-          </p>
-        </>
-      )}
+      <h2 className="text-3xl leading-tight">No word is open right now.</h2>
+      <p>
+        {isLive
+          ? "OrcDev is live. If the word is still to come, this page opens by itself."
+          : "The word comes during a stream. Submit your project now, so it is ready."}
+      </p>
+      <p>
+        Every project in the queue has the same chance in all the other picks.
+      </p>
       {isLive ? <WaitForWord /> : null}
       <Button asChild>
         <Link href="/submit-project">Submit your project</Link>
