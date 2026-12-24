@@ -24,7 +24,7 @@ function OpenRound({ round }: { round: SelectVotingRound }) {
           <RoundBadge status="open" />
           <span>Episode {round.batch}</span>
         </div>
-        <h2 className="text-[clamp(2rem,4.3vw,3.5rem)] leading-none">
+        <h2 className="text-[clamp(2rem,4.3vw,3.5rem)] leading-none [overflow-wrap:anywhere]">
           {round.title}
         </h2>
         <Button asChild className="mt-2" size="lg">
@@ -57,7 +57,7 @@ function RoundRow({ round }: { round: SelectVotingRound }) {
         {round.batch}
       </span>
       <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-2 py-5 pr-5">
-        <h3 className="text-2xl leading-tight">
+        <h3 className="text-2xl leading-tight [overflow-wrap:anywhere]">
           <Link
             className="decoration-2 underline-offset-4 after:absolute after:inset-0 hover:underline"
             href={`/vote/${round.batch}`}
@@ -103,7 +103,7 @@ export async function VotingRounds() {
           </h2>
           <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {others.map((round) => (
-              <li key={round.id}>
+              <li className="min-w-0" key={round.id}>
                 <RoundRow round={round} />
               </li>
             ))}

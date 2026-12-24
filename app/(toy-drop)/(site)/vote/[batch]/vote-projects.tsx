@@ -137,9 +137,10 @@ export function VoteProjects({
         <Notice className="max-w-2xl" title="Vote cast!" tone="success" />
       ) : null}
       {isOpen && !votedFor ? (
-        <Notice className="max-w-2xl" title="Pick your favorite project below">
-          You must star a project on GitHub before voting for it.
-        </Notice>
+        <Notice
+          className="max-w-2xl"
+          title="Pick your favorite project below"
+        />
       ) : null}
 
       <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
