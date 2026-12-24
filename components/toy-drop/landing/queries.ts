@@ -2,17 +2,26 @@ import "server-only";
 import { and, asc, count, desc, eq, gte, lte } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/db/drizzle";
-import { records, reviewedProjects, votingRounds } from "@/db/schema";
+import {
+  episodes as episodesTable,
+  records,
+  reviewedProjects,
+  votingRounds,
+} from "@/db/schema";
+import { hasErrorCode, MISSING_TABLE } from "@/lib/db-errors";
 import {
   EPISODES_TAG,
-  getEpisodes,
+  type Episode,
   toStreamState,
 } from "@/server/episode-queries";
 import { countPublicPool, getLatestPicks } from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
 const PACKS = 4;
-const MAX_PICKS_PER_STREAM = 50;
+/** The whole stream, because the page also shows how many there are. */
+const ALL_PICKS = 2_147_483_647;
+/** Longer than a visitor can get an older copy of the page, see cacheLife. */
+const SOON_MS = 6 * 60 * 1000;
 
 export interface ShownPick {
   description: string;
@@ -45,6 +54,33 @@ async function isVotingOpen(episode: number, now: Date): Promise<boolean> {
 }
 
 /**
+ * Read here and not through getEpisodes(), which keeps its own copy for a
+ * minute: a cache inside this one would show an old state for longer.
+ */
+async function readEpisodes(): Promise<Episode[]> {
+  try {
+    const rows = await db
+      .select()
+      .from(episodesTable)
+      .orderBy(desc(episodesTable.number));
+    return rows.map((row) => ({
+      number: row.number,
+      startsAt: row.startsAt?.toISOString() ?? null,
+      status: row.status,
+      twitchUrl: row.twitchUrl,
+      xUrl: row.xUrl,
+      youtubeUrl: row.youtubeUrl,
+    }));
+  } catch (error) {
+    // The page must keep working until the table is created.
+    if (hasErrorCode(error, MISSING_TABLE)) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+/**
  * Everything that changes around a stream. Shared by all visitors for 10
  * seconds, and refreshed at once by Go live, End stream, undo and archive.
  *
@@ -59,8 +95,8 @@ export async function getStream() {
   const now = new Date();
   const [waiting, picks, episodes] = await Promise.all([
     countPublicPool(),
-    getLatestPicks(MAX_PICKS_PER_STREAM),
-    getEpisodes(),
+    getLatestPicks(ALL_PICKS),
+    readEpisodes(),
   ]);
   const state = toStreamState(episodes, now.getTime());
   const label =
@@ -68,7 +104,12 @@ export async function getStream() {
       ? `Episode ${state.episode.number}`
       : "Picked this stream";
 
+  const nextStart = state.phase === "live" ? null : state.next?.startsAt;
+
   return {
+    nextIsSoon: nextStart
+      ? Date.parse(nextStart) - now.getTime() < SOON_MS
+      : false,
     pickCount: picks.length,
     picks: picks.slice(0, PACKS).map(
       ({ id, project }): ShownPick => ({
