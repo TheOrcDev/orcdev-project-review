@@ -6,7 +6,6 @@ import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { z } from "zod";
 import { Button } from "@/components/ui/8bit/button";
 import {
   Card,
@@ -25,63 +24,9 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
+import { projectRules } from "@/lib/project-rules";
 import { createProject } from "@/server/projects";
 import { SubmitSuccessCard } from "../submit-success-card";
-
-const URL_PROTOCOL_REGEX = /^https?:\/\//i;
-const X_HANDLE_URL_RE = /^https?:\/\/(www\.)?(twitter|x)\.com\//i;
-const X_HANDLE_TRAIL_RE = /[?#/].*$/;
-const X_HANDLE_AT_RE = /^@/;
-const MIN_PROJECT_NAME_LENGTH = 3;
-const MAX_PROJECT_NAME_LENGTH = 50;
-
-/** Normalize X/Twitter handle — strips @, URLs, whitespace */
-function normalizeXHandle(raw: string): string {
-  let handle = raw.trim();
-  if (!handle) {
-    return "";
-  }
-  // Strip URL prefixes
-  handle = handle.replace(X_HANDLE_URL_RE, "").replace(X_HANDLE_TRAIL_RE, ""); // remove query/hash/trailing slash
-  // Strip leading @
-  handle = handle.replace(X_HANDLE_AT_RE, "");
-  return handle;
-}
-
-const formSchema = z.object({
-  gitHubRepoUrl: z
-    .string()
-    .min(1, "GitHub repository URL is required.")
-    .refine(
-      (val) => {
-        // Add https:// if no protocol is present for validation
-        const urlWithProtocol = URL_PROTOCOL_REGEX.test(val)
-          ? val
-          : `https://${val}`;
-        try {
-          const urlObj = new URL(urlWithProtocol);
-          return urlObj.hostname === "github.com";
-        } catch {
-          return false;
-        }
-      },
-      {
-        message: "URL must be from github.com domain.",
-      }
-    ),
-  projectDescription: z.string(),
-  projectName: z
-    .string()
-    .min(
-      MIN_PROJECT_NAME_LENGTH,
-      `Project name must be at least ${MIN_PROJECT_NAME_LENGTH} characters.`
-    )
-    .max(
-      MAX_PROJECT_NAME_LENGTH,
-      `Project name must be less than ${MAX_PROJECT_NAME_LENGTH} characters.`
-    ),
-  xHandle: z.string(),
-});
 
 export function SubmitProjectForm() {
   const [isSubmited, setIsSubmited] = useState(false);
@@ -89,23 +34,16 @@ export function SubmitProjectForm() {
 
   const form = useForm({
     defaultValues: {
-      gitHubRepoUrl: "",
-      projectDescription: "",
-      projectName: "",
+      description: "",
+      githubRepoUrl: "",
+      name: "",
       xHandle: "",
     },
     onSubmit: async ({ value }) => {
       try {
-        const xHandle = normalizeXHandle(value.xHandle ?? "");
-        const newProject = await createProject({
-          description: value.projectDescription,
-          githubRepoUrl: value.gitHubRepoUrl,
-          name: value.projectName,
-          ...(xHandle ? { xHandle } : {}),
-        });
-
-        if (typeof newProject === "string") {
-          toast.error(newProject);
+        const result = await createProject(value);
+        if (!result.ok) {
+          toast.error(result.message);
           return;
         }
 
@@ -113,12 +51,12 @@ export function SubmitProjectForm() {
         setIsSubmited(true);
         form.reset();
         router.refresh();
-      } catch (error) {
-        throw new Error("Failed to create project", { cause: error });
+      } catch {
+        toast.error("No answer from the server. Try again.");
       }
     },
     validators: {
-      onChange: formSchema,
+      onChange: projectRules,
     },
   });
 
@@ -179,7 +117,7 @@ export function SubmitProjectForm() {
                   </Field>
                 );
               }}
-              name="projectName"
+              name="name"
             />
             <form.Field
               children={(field) => {
@@ -224,7 +162,7 @@ export function SubmitProjectForm() {
                   </Field>
                 );
               }}
-              name="gitHubRepoUrl"
+              name="githubRepoUrl"
             />
             <form.Field
               children={(field) => {
@@ -267,28 +205,50 @@ export function SubmitProjectForm() {
                   </Field>
                 );
               }}
-              name="projectDescription"
+              name="description"
             />
             <form.Field
-              children={(field) => (
-                <Field>
-                  <FieldLabel htmlFor="form-tanstack-input-x-handle">
-                    X Handle (optional)
-                  </FieldLabel>
-                  <Input
-                    id="form-tanstack-input-x-handle"
-                    name={field.name}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                    placeholder="@username"
-                    value={field.state.value}
-                  />
-                  <FieldDescription className="text-xs">
-                    Your X/Twitter handle so we can tag you if your project is
-                    picked.
-                  </FieldDescription>
-                </Field>
-              )}
+              children={(field) => {
+                const isInvalid =
+                  field.state.meta.isTouched === true &&
+                  field.state.meta.isValid === false;
+                const descriptionId =
+                  "form-tanstack-input-x-handle-description";
+                const errorId = "form-tanstack-input-x-handle-error";
+
+                return (
+                  <Field data-invalid={isInvalid}>
+                    <FieldLabel htmlFor="form-tanstack-input-x-handle">
+                      X Handle (optional)
+                    </FieldLabel>
+                    <Input
+                      aria-describedby={
+                        isInvalid
+                          ? `${descriptionId} ${errorId}`
+                          : descriptionId
+                      }
+                      aria-invalid={isInvalid}
+                      id="form-tanstack-input-x-handle"
+                      name={field.name}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      placeholder="@username"
+                      value={field.state.value}
+                    />
+                    <FieldDescription className="text-xs" id={descriptionId}>
+                      Your X/Twitter handle so we can tag you if your project is
+                      picked.
+                    </FieldDescription>
+                    {isInvalid ? (
+                      <FieldError
+                        className="text-xs"
+                        errors={field.state.meta.errors}
+                        id={errorId}
+                      />
+                    ) : null}
+                  </Field>
+                );
+              }}
               name="xHandle"
             />
           </FieldGroup>

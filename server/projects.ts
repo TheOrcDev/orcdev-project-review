@@ -1,62 +1,33 @@
 "use server";
 
-import {
-  and,
-  count,
-  desc,
-  eq,
-  isNotNull,
-  isNull,
-  max,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, count, desc, eq, isNull, max, sql } from "drizzle-orm";
 import {
   refresh,
   revalidatePath,
   revalidateTag,
   unstable_cache,
 } from "next/cache";
+import type { z } from "zod";
 import { db } from "@/db/drizzle";
 import {
-  type InsertProject,
   projects,
   records,
   reviewedProjects,
-  type SelectProject,
 } from "@/db/schema";
+import {
+  type CreateProjectResult,
+  type ProjectField,
+  type ProjectInput,
+  projectRules,
+} from "@/lib/project-rules";
+import { reserveSubmission } from "@/lib/submission-limit";
 import { countPublicPool } from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
 /** The record from before it was stored. */
 const FIRST_RECORD = 123;
-const TRAILING_SLASH_RE = /\/+$/;
-
-const X_URL_RE = /^https?:\/\/(www\.)?(x|twitter)\.com\//i;
-const LEADING_AT_RE = /^@/;
-const URL_SPLIT_RE = /[/?#]/;
-
-function normalizeGithubUrl(url: string): string {
-  return url.replace(TRAILING_SLASH_RE, "").toLowerCase().trim();
-}
-
-function normalizeXHandle(raw?: string | null): string | null {
-  if (!raw) {
-    return null;
-  }
-  let handle = raw.trim();
-  if (!handle) {
-    return null;
-  }
-  // Strip full URL: https://x.com/user or https://twitter.com/user
-  handle = handle.replace(X_URL_RE, "");
-  // Strip leading @
-  handle = handle.replace(LEADING_AT_RE, "");
-  // Remove trailing slashes or query params
-  const [normalizedHandle] = handle.split(URL_SPLIT_RE);
-  handle = normalizedHandle;
-  return handle || null;
-}
+/** Only stops a flood: the biggest queue ever was 123 for a whole stream. */
+const FLOOD_PER_TEN_MINUTES = 500;
 
 /** Stores the number of queued projects as the record, if it is higher. */
 function raiseRecord() {
@@ -77,48 +48,112 @@ function raiseRecord() {
   `);
 }
 
-export async function createProject(
-  project: InsertProject
-): Promise<string | SelectProject> {
-  const normalizedUrl = normalizeGithubUrl(project.githubRepoUrl);
-
-  const check = await db.query.projects.findFirst({
-    where: and(
-      or(
-        eq(projects.name, project.name),
-        sql`LOWER(TRIM(TRAILING '/' FROM ${projects.githubRepoUrl})) = ${normalizedUrl}`
-      ),
-      isNull(projects.resetDate)
+async function saveProject({
+  description,
+  githubRepoUrl,
+  name,
+  xHandle,
+}: z.output<typeof projectRules>): Promise<CreateProjectResult> {
+  // Older rows can have another spelling or a longer path, like /tree/main.
+  const sameRepo = sql`regexp_replace(
+    substring(
+      lower(trim(${projects.githubRepoUrl}))
+      from '^(?:https?://)?(?:www[.])?(github[.]com/[^/?#]+/[^/?#]+)'
     ),
-  });
-
-  if (check) {
-    return "Project already submitted for the next stream.";
-  }
+    '[.]git$', ''
+  ) = ${githubRepoUrl.replace("https://", "")}`;
 
   try {
-    // One transaction. Submissions wait for each other, so each one counts all
-    // earlier ones and the record cannot miss any.
-    const [, [newProject]] = await db.batch([
+    // One transaction. Submissions wait for each other, so each one sees all
+    // earlier ones: no duplicates, and the record cannot miss any.
+    const [, { rows }] = await db.batch([
       db.execute(sql`SELECT pg_advisory_xact_lock(72002)`),
-      db
-        .insert(projects)
-        .values({
-          ...project,
-          githubRepoUrl: normalizedUrl,
-          xHandle: normalizeXHandle(project.xHandle),
-        })
-        .returning(),
+      db.execute<{ duplicate: boolean; flooded: boolean }>(sql`
+        WITH state AS (
+          SELECT
+            EXISTS (
+              SELECT 1 FROM ${projects}
+              WHERE ${sameRepo}
+                OR (
+                  lower(${projects.name}) = lower(${name})
+                  AND ${projects.resetDate} IS NULL
+                )
+            ) AS duplicate,
+            (
+              SELECT count(*) FROM ${projects}
+              WHERE ${projects.createdAt} > now() - interval '10 minutes'
+            ) >= ${FLOOD_PER_TEN_MINUTES}::int AS flooded
+        ),
+        added AS (
+          INSERT INTO ${projects} (name, description, github_repo_url, x_handle)
+          SELECT ${name}, ${description}, ${githubRepoUrl}, ${xHandle}
+          FROM state WHERE NOT duplicate AND NOT flooded
+        )
+        SELECT duplicate, flooded FROM state
+      `),
       raiseRecord(),
     ]);
+    const [state] = rows;
 
-    revalidateTag(PROJECTS_TAG, "default");
-    revalidatePath("/", "layout");
-    refresh();
-    return newProject;
+    if (state.duplicate) {
+      return {
+        message: "This project is already in the queue for the next stream.",
+        ok: false,
+      };
+    }
+    if (state.flooded) {
+      return {
+        message:
+          "Many projects are coming in right now. Try again in a few minutes.",
+        ok: false,
+      };
+    }
   } catch (error) {
-    throw new Error("Failed to create project", { cause: error });
+    console.error("Saving a project failed", error);
+    return { message: "The project could not be saved. Try again.", ok: false };
   }
+  return { ok: true };
+}
+
+export async function createProject(
+  input: ProjectInput
+): Promise<CreateProjectResult> {
+  // Only the fields in the rules get through, whatever the caller sends.
+  const parsed = projectRules.safeParse(input);
+  if (!parsed.success) {
+    const fields: Partial<Record<ProjectField, string>> = {};
+    for (const { message, path } of parsed.error.issues) {
+      const field = projectRules.keyof().safeParse(path[0]);
+      if (field.success) {
+        fields[field.data] ??= message;
+      }
+    }
+    return {
+      fields,
+      message: Object.values(fields)[0] ?? "Check the form and try again.",
+      ok: false,
+    };
+  }
+  const reservation = await reserveSubmission();
+  if (!reservation) {
+    return {
+      message:
+        "Many projects came from your connection in a short time. Try again in 10 minutes.",
+      ok: false,
+    };
+  }
+
+  const result = await saveProject(parsed.data);
+  if (!result.ok) {
+    // Only saved projects count.
+    reservation.release();
+    return result;
+  }
+
+  revalidateTag(PROJECTS_TAG, "default");
+  revalidatePath("/", "layout");
+  refresh();
+  return result;
 }
 
 export const getProjectCount = unstable_cache(
@@ -164,18 +199,5 @@ export async function getRecord() {
     };
   } catch {
     return { current: 0, highest: 0 };
-  }
-}
-
-export async function getBatchCount() {
-  try {
-    const [batchCount] = await db
-      .select({ count: max(reviewedProjects.batch) })
-      .from(reviewedProjects)
-      .where(isNotNull(reviewedProjects.batch));
-
-    return batchCount?.count ?? 0;
-  } catch (error) {
-    throw new Error("Failed to get batch count", { cause: error });
   }
 }
