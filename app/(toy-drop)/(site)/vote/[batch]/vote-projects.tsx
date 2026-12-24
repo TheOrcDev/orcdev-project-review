@@ -23,11 +23,10 @@ export interface VoteProject {
   voteCount: number | null;
 }
 
+const PROTOCOL_RE = /^https?:\/\//i;
+
 function normalizeGithubUrl(url: string): string {
-  if (url.startsWith("http://") || url.startsWith("https://")) {
-    return url;
-  }
-  return `https://${url}`;
+  return PROTOCOL_RE.test(url) ? url : `https://${url}`;
 }
 
 /** Takes over keyboard focus from the vote button it replaces. */
