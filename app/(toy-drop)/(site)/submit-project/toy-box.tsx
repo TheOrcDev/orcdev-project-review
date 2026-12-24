@@ -34,7 +34,7 @@ export function ToyBox({
           className={cn(styles.pile, dropped && styles.bump)}
           height={420}
           loading="eager"
-          sizes="(max-width: 1023px) 120vw, 60vw"
+          sizes="(max-width: 1023px) 70vw, 60vw"
           src="/toy-drop/toy-pile.webp"
           width={1500}
         />
