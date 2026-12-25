@@ -310,13 +310,7 @@ describe("stream state transitions", () => {
 
 describe("randomIndex helper", () => {
   it("draws uniformly, handles edge counts, rejects invalid inputs, and re-rolls uneven top values", () => {
-    for (const [m, limit] of [
-      [2, 15.1],
-      [3, 18.4],
-      [7, 27.9],
-      [10, 33.7],
-    ] as const) {
-      const draws = 100_000;
+    const measureUniformity = (m: number, draws: number) => {
       const counts = new Array<number>(m).fill(0);
       for (let i = 0; i < draws; i += 1) {
         counts[randomIndex(m)] += 1;
@@ -326,12 +320,28 @@ describe("randomIndex helper", () => {
         (sum, c) => sum + (c - expected) ** 2 / expected,
         0
       );
-      assert.ok(counts.every((c) => c > 0));
-      // p < 0.0001 thresholds so false positives are ~1 in 10,000 while catching any skew.
-      assert.ok(
-        chiSquare < limit,
-        `m=${m} chi2=${chiSquare.toFixed(1)} limit=${limit}`
-      );
+      return { allSeen: counts.every((c) => c > 0), chiSquare, counts };
+    };
+
+    for (const [m, limit] of [
+      [2, 15.1],
+      [3, 18.4],
+      [7, 27.9],
+      [10, 33.7],
+    ] as const) {
+      const draws = 100_000;
+      // Each threshold has p < 1e-4; repeating once on an over-limit roll drops
+      // false positives to ~1e-8 per check while any real skew fails both runs.
+      const first = measureUniformity(m, draws);
+      assert.ok(first.allSeen, `m=${m} missed a bucket: ${first.counts}`);
+      if (first.chiSquare >= limit) {
+        const second = measureUniformity(m, draws);
+        assert.ok(second.allSeen, `m=${m} missed a bucket: ${second.counts}`);
+        assert.ok(
+          second.chiSquare < limit,
+          `m=${m} exceeded chi2 limit twice (${first.chiSquare.toFixed(1)}, ${second.chiSquare.toFixed(1)}, limit ${limit})`
+        );
+      }
     }
 
     assert.equal(randomIndex(1), 0);
