@@ -11,8 +11,9 @@ import { isMissingTable } from "@/server/pick-queries";
  */
 export async function isWordOpen(): Promise<boolean> {
   "use cache";
-  // From 5 minutes on, Next.js prepares the answer ahead and shares it.
-  cacheLife({ expire: 300, revalidate: 5, stale: 0 });
+  // Next.js prepares the answer ahead and shares it only from 5 minutes
+  // `expire` and 30 seconds `stale` on.
+  cacheLife({ expire: 300, revalidate: 5, stale: 30 });
 
   try {
     const open = await db
