@@ -6,7 +6,7 @@ import { CurrentNavLinks, NavLinks } from "./nav-links";
 
 export function SiteHeader() {
   return (
-    <header className="relative z-10 mx-auto flex w-full max-w-[90rem] items-start justify-between gap-6 px-5 pt-5 md:px-12 md:pt-6">
+    <header className="relative z-10 mx-auto flex w-full max-w-[90rem] items-start justify-between gap-x-6 gap-y-3 px-5 pt-5 max-lg:flex-wrap md:px-12 md:pt-6">
       <Link
         className="font-display text-[1.4375rem] leading-none md:text-[1.6875rem]"
         href="/"
