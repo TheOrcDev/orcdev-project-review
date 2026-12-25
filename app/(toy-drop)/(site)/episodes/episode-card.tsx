@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Play } from "lucide-react";
 import { OrcPicture } from "@/components/toy-drop/orc-picture";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { packTone, toneClass } from "@/components/toy-drop/tones";
@@ -10,6 +10,7 @@ export function EpisodeCard({
   number,
   projects,
   searching,
+  watch,
 }: Episode & { searching: boolean }) {
   return (
     <article
@@ -59,6 +60,22 @@ export function EpisodeCard({
           </li>
         ))}
       </ul>
+      {watch.length > 0 ? (
+        <ul className="flex flex-wrap gap-x-5 pt-3 pl-2">
+          {watch.map((place) => (
+            <li key={place.name}>
+              <TextLink
+                aria-label={`Watch episode ${number} on ${place.name}`}
+                className="inline-flex min-h-11 items-center gap-2"
+                href={place.url}
+              >
+                <Play aria-hidden className="size-4 fill-ink" />
+                {place.name}
+              </TextLink>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </article>
   );
 }
