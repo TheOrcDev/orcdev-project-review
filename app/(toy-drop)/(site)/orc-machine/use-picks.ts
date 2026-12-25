@@ -1,4 +1,3 @@
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClawHandle } from "@/components/claw/claw-machine";
 import {
@@ -15,6 +14,7 @@ import {
   startPick,
   voidPick,
 } from "@/server/picks";
+import { getHordeControls, type HordeControls } from "./horde-controls";
 
 const MAX_RETRY_DELAY = 15_000;
 const PROTOCOL_RE = /^https?:\/\//i;
@@ -100,8 +100,11 @@ function useSaveReveal(
 }
 
 /** Real picks for the claw. The server draws, and it never draws twice. */
-export function usePicks(firstPool: readonly ClawToy[]) {
-  const router = useRouter();
+export function usePicks(
+  firstPool: readonly ClawToy[],
+  firstHorde: HordeControls | null
+) {
+  const [horde, setHorde] = useState(firstHorde);
   const claw = useRef<ClawHandle | null>(null);
   const [pool, setPool] = useState(firstPool);
   const [shown, setShown] = useState<ShownPick | null>(null);
@@ -122,6 +125,18 @@ export function usePicks(firstPool: readonly ClawToy[]) {
       // the button tells which one it is.
       setPool((now) => (next.length === 0 && now.length > 1 ? now : next));
     }
+  }, []);
+
+  /**
+   * Not a page refresh: without an answer that would take the machine away in
+   * the middle of a stream. This keeps the last values instead.
+   */
+  const refreshHorde = useCallback(async () => {
+    const next = await getHordeControls().catch(() => null);
+    if (next) {
+      setHorde(next);
+    }
+    return next !== null;
   }, []);
 
   const showOpenPick = useCallback(async () => {
@@ -208,7 +223,7 @@ export function usePicks(firstPool: readonly ClawToy[]) {
     setNextKind("main");
     setPool((toys) => toys.filter(({ id }) => id !== winner.id));
     // A Horde pick closes the word, so its controls need the new state.
-    router.refresh();
+    refreshHorde();
     requestId.current = null;
     coming.current = null;
   }
@@ -235,7 +250,7 @@ export function usePicks(firstPool: readonly ClawToy[]) {
     if (result?.status === "gone" || result?.status === "voided") {
       takeCardAway();
       // An undone Horde pick can be drawn again.
-      router.refresh();
+      refreshHorde();
     }
     if (result?.status !== "voided") {
       setNotice(result ? toNotice(result) : NO_ANSWER);
@@ -252,10 +267,12 @@ export function usePicks(firstPool: readonly ClawToy[]) {
   function onArchived() {
     setPool([]);
     takeCardAway();
+    refreshHorde();
   }
 
   return {
     claw,
+    horde,
     isBusy: isPicking || isSaving,
     isPicking,
     keep,
@@ -265,6 +282,7 @@ export function usePicks(firstPool: readonly ClawToy[]) {
     onReveal,
     onStart,
     pool,
+    refreshHorde,
     refreshPool,
     setNextKind,
     showOpenPick,

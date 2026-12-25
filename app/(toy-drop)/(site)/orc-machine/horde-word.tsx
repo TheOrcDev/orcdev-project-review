@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { type SyntheticEvent, useEffect, useState, useTransition } from "react";
 import { Badge } from "@/components/toy-drop/badge";
 import { Button } from "@/components/toy-drop/button";
@@ -22,12 +21,14 @@ export function HordeWord({
   isDrawn,
   isOpen,
   isPicking,
+  onChange,
   secondsLeft,
 }: HordeControls & {
   /** The claw is on its way, so this must not change on stream. */
   isPicking: boolean;
+  /** Asks for the newest values. False without an answer. */
+  onChange: () => Promise<boolean>;
 }) {
-  const router = useRouter();
   const [problem, setProblem] = useState("");
   const [busy, startSaving] = useTransition();
 
@@ -36,9 +37,9 @@ export function HordeWord({
     if (!isOpen || isPicking) {
       return;
     }
-    const timer = setInterval(() => router.refresh(), COUNT_EVERY_MS);
+    const timer = setInterval(onChange, COUNT_EVERY_MS);
     return () => clearInterval(timer);
-  }, [isOpen, isPicking, router]);
+  }, [isOpen, isPicking, onChange]);
 
   function run(action: () => Promise<HordeActionResult>, onSaved?: () => void) {
     startSaving(async () => {
@@ -48,7 +49,7 @@ export function HordeWord({
       setProblem(result.ok ? "" : result.message);
       if (result.ok) {
         onSaved?.();
-        router.refresh();
+        await onChange();
       }
     });
   }
@@ -72,7 +73,7 @@ export function HordeWord({
 
       {isOpen ? (
         <>
-          <TimeLeft seconds={secondsLeft} />
+          <TimeLeft onEnd={onChange} seconds={secondsLeft} />
           <ShowWord />
           <Button busy={busy} onClick={() => run(closeHordeWord)} size="sm">
             Close the word

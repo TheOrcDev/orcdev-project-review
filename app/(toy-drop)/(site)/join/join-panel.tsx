@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import {
   type SyntheticEvent,
   useEffect,
@@ -15,7 +14,8 @@ import { Notice } from "@/components/toy-drop/notice";
 import { TextLink } from "@/components/toy-drop/text-link";
 import type { JoinHordeReason, JoinHordeResult } from "@/lib/horde-rules";
 import { joinHorde } from "@/server/horde";
-import { TimeLeft } from "./time-left";
+import { useSafeRefresh } from "./use-safe-refresh";
+import { WordTimeLeft } from "./word-time-left";
 
 type Failure = Extract<JoinHordeResult, { ok: false }>;
 
@@ -77,7 +77,7 @@ export function JoinPanel({
   projectName: string | null;
   secondsLeft: number;
 }) {
-  const router = useRouter();
+  const refresh = useSafeRefresh();
   const [failure, setFailure] = useState<Failure>();
   const [sent, setSent] = useState(false);
   const [busy, startSending] = useTransition();
@@ -106,12 +106,12 @@ export function JoinPanel({
           }
           // The page then shows the project this person joined in with.
           if (REFRESH_AFTER.has(result.reason)) {
-            router.refresh();
+            refresh();
           }
           return;
         }
         setSent(true);
-        router.refresh();
+        refresh();
       } catch {
         setFailure(NOT_SENT);
       }
@@ -132,7 +132,7 @@ export function JoinPanel({
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
           <h2 className="text-3xl leading-tight">The word is open.</h2>
-          <TimeLeft seconds={secondsLeft} />
+          <WordTimeLeft seconds={secondsLeft} />
         </div>
         <TextField
           autoCapitalize="none"

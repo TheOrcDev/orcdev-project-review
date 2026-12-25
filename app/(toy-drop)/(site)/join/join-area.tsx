@@ -8,18 +8,33 @@ import { getStreamState } from "@/server/episode-queries";
 import { getHordeState, getMyHordeEntry } from "@/server/horde-queries";
 import { JoinPanel } from "./join-panel";
 import { secondsUntil } from "./seconds-until";
-import { TimeLeft } from "./time-left";
 import { WaitForWord } from "./wait-for-word";
+import { WordTimeLeft } from "./word-time-left";
 
 /** What to do right now. Public, so it never says anything about picks. */
 export async function JoinArea() {
   await connection();
-  const [state, stream, session, entry] = await Promise.all([
+  const loaded = await Promise.all([
     getHordeState(),
     getStreamState(),
     auth.api.getSession({ headers: await headers() }),
     getMyHordeEntry(),
-  ]);
+  ]).catch((error: unknown) => {
+    console.error("The join page could not load", error);
+    return null;
+  });
+
+  // Not the error page: this gets better by itself, in time for the word.
+  if (!loaded) {
+    return (
+      <Card className="flex flex-col items-start gap-4">
+        <h2 className="text-3xl leading-tight">This did not load.</h2>
+        <p>Leave the page open. It tries again by itself.</p>
+        <WaitForWord hasFailed />
+      </Card>
+    );
+  }
+  const [state, stream, session, entry] = loaded;
 
   if (entry || (state.isOpen && session)) {
     return (
@@ -34,7 +49,7 @@ export async function JoinArea() {
     return (
       <Card className="flex flex-col items-start gap-5">
         <h2 className="text-3xl leading-tight">The word is open.</h2>
-        <TimeLeft seconds={secondsUntil(state.closesAt)} />
+        <WordTimeLeft seconds={secondsUntil(state.closesAt)} />
         <p>
           Sign in with GitHub to join in. Your account needs to be 90+ days old
           with 3+ public repos.
@@ -71,7 +86,7 @@ export async function JoinArea() {
       <p>
         Every project in the queue has the same chance in all the other picks.
       </p>
-      {isLive ? <WaitForWord /> : null}
+      <WaitForWord />
       <Button asChild>
         <Link href="/submit-project">Submit your project</Link>
       </Button>

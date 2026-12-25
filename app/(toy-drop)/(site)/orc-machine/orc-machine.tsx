@@ -15,14 +15,15 @@ import { usePicks } from "./use-picks";
 
 /** The claw with real picks, and a closed drawer with everything else. */
 export function OrcMachine({
+  firstHorde,
   firstPool,
-  horde,
 }: {
+  firstHorde: HordeControls | null;
   firstPool: readonly ClawToy[];
-  horde: HordeControls | null;
 }) {
   const {
     claw,
+    horde,
     isBusy,
     isPicking,
     keep,
@@ -32,12 +33,13 @@ export function OrcMachine({
     onReveal,
     onStart,
     pool,
+    refreshHorde,
     refreshPool,
     setNextKind,
     showOpenPick,
     shown,
     undo,
-  } = usePicks(firstPool);
+  } = usePicks(firstPool, firstHorde);
   // Not while the claw moves: the drawer must not know more than the stream.
   const isHordeDone = Boolean(horde?.isDrawn) && !isPicking;
   let hordeLabel = "Make the next pick the Horde pick";
@@ -146,7 +148,13 @@ export function OrcMachine({
               {hordeLabel}
             </Button>
           </section>
-          {horde ? <HordeWord {...horde} isPicking={isPicking} /> : null}
+          {horde ? (
+            <HordeWord
+              {...horde}
+              isPicking={isPicking}
+              onChange={refreshHorde}
+            />
+          ) : null}
           <ArchiveStream
             isBusy={isBusy}
             onArchived={onArchived}
