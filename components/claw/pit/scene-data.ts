@@ -32,7 +32,7 @@ export interface PatchPlace {
 
 /** A toy the claw can fetch. */
 export interface Pick extends Pose {
-  /** Picks that cannot be fetched while this one is gone. */
+  /** Picks that cannot be fetched while this one is gone. Goes both ways. */
   clash: readonly number[];
   /** How bright it is where the toy lies. */
   light: number;
