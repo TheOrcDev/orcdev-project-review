@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db/drizzle";
 import { votingRounds } from "@/db/schema";
 import { isAdmin } from "@/lib/admin";
+import { hasErrorCode, UNIQUE_VIOLATION } from "@/lib/db-errors";
 import { parseEpisodeNumber, streamLink } from "@/lib/episode-rules";
 
 const MIN_BATCH = 1;
@@ -100,7 +101,16 @@ export async function createVotingRound(
       opensAt: now,
       title,
     });
-  } catch {
+  } catch (error) {
+    if (hasErrorCode(error, UNIQUE_VIOLATION)) {
+      return {
+        error: "Fix the highlighted fields and try again.",
+        fieldErrors: {
+          batch: `Episode ${batch} already has a voting round.`,
+        },
+        values,
+      };
+    }
     return {
       error: "Could not create the voting round. Try again.",
       values,
