@@ -1,6 +1,6 @@
 "use server";
 
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { db } from "@/db/drizzle";
 import { episodes, reviewedProjects } from "@/db/schema";
@@ -19,7 +19,7 @@ import {
   episodeRules,
   episodeStatus,
 } from "@/lib/episode-rules";
-import { EPISODES_TAG } from "@/server/episode-queries";
+import { EPISODES_TAG, getNextEpisodeNumber } from "@/server/episode-queries";
 
 /** Going live again within this time continues the same stream. */
 const SAME_STREAM_MS = 12 * 60 * 60 * 1000;
@@ -139,12 +139,29 @@ function realStart(next: EpisodeStatus, date: Date) {
 }
 
 /**
+ * The Orc Machine numbers its archive by itself. Under another number than the
+ * stream, the projects and the recording end up at different episodes.
+ */
+async function findOtherNumber(number: number): Promise<number | null> {
+  const [archivesAs, [stored]] = await Promise.all([
+    getNextEpisodeNumber(),
+    db
+      .select({ status: episodes.status })
+      .from(episodes)
+      .where(eq(episodes.number, number)),
+  ]);
+  return archivesAs === number || stored?.status === "live" ? null : archivesAs;
+}
+
+/**
  * Go live (`live`), End stream (`ended`), or back to `planned` after a slip.
- * Adds the episode if it is new. Only one episode can be live.
+ * Adds the episode if it is new. Only one episode can be live. Going live with
+ * another number than the next archive gets needs `anyNumber`.
  */
 export async function setEpisodeStatus(
   number: number,
-  status: EpisodeStatus
+  status: EpisodeStatus,
+  anyNumber = false
 ): Promise<EpisodeResult> {
   if (!(await isAdmin())) {
     return UNAUTHORIZED;
@@ -160,6 +177,18 @@ export async function setEpisodeStatus(
   const now = new Date();
 
   try {
+    const archivesAs =
+      next === "live" && anyNumber !== true
+        ? await findOtherNumber(parsedNumber.data)
+        : null;
+    if (archivesAs !== null) {
+      return {
+        archivesAs,
+        message: `Not live yet. The Orc Machine will archive the next picks as episode ${archivesAs}, not ${parsedNumber.data}. Choose episode ${archivesAs}, or press again to go live anyway.`,
+        ok: false,
+      };
+    }
+
     // Changes wait for each other. Otherwise a double click on a new episode
     // hits the rule for one live episode before it finds its own row.
     await db.batch([

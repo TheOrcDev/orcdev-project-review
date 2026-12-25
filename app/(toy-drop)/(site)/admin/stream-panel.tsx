@@ -107,6 +107,9 @@ function StreamForm({
     episodes.find((item) => item.number === chosen) ?? episodes[0];
   const values = edit?.draft ?? toDraft(episode);
   const { number, status } = episode;
+  // Asked once already, see the message.
+  const isOtherNumber = failure?.archivesAs !== undefined;
+  const goLive = status === "ended" ? "Go live again" : "Go live";
 
   function choose(next: number) {
     setChosen(next);
@@ -170,7 +173,7 @@ function StreamForm({
         return saved;
       }
     }
-    return setEpisodeStatus(number, next);
+    return setEpisodeStatus(number, next, isOtherNumber);
   }
 
   const busy = (name: EpisodeStatus | "save") => isPending && action === name;
@@ -241,7 +244,7 @@ function StreamForm({
                   )
                 }
               >
-                {status === "ended" ? "Go live again" : "Go live"}
+                {isOtherNumber ? `Go live as episode ${number} anyway` : goLive}
               </Button>
             ) : null}
           </div>
