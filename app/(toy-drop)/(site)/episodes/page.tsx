@@ -104,18 +104,18 @@ async function AllRecordings() {
 function Recordings({ recordings }: { recordings: Recording[] }) {
   return (
     <ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
-      {recordings.map(({ date, url }) => (
+      {recordings.map(({ date, episode, url }) => (
         <li key={url}>
           <TextLink
             className="flex h-full flex-col gap-1.5 rounded-2xl bg-white px-4 py-3.5 no-underline shadow-toy hover:underline"
             href={url}
           >
             <span className="font-display font-normal text-[1.1875rem] leading-tight">
-              {date.slice(0, -5)}
+              {date?.slice(0, -5) ?? `Episode ${episode}`}
             </span>{" "}
             <span className="flex items-center gap-2 text-base">
               <Play aria-hidden className="size-4 fill-red text-red" />
-              {date.slice(-4)}
+              {date?.slice(-4) ?? "Recording"}
             </span>
           </TextLink>
         </li>
