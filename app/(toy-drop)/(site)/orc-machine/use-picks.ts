@@ -164,7 +164,10 @@ export function usePicks(firstPool: readonly ClawToy[]) {
       coming.current = { isRecovered: result.recovered, pick: result.pick };
       return toWinner(result.pick);
     }
-    requestId.current = null;
+    if (result.status !== "error" && result.status !== "unauthorized") {
+      // Those two say nothing about the pick: a new request could draw another.
+      requestId.current = null;
+    }
     if (result.status === "empty") {
       setIsPicking(false);
       setShown(null);

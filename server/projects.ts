@@ -1,12 +1,13 @@
 "use server";
 
-import { count, isNull, max, sql } from "drizzle-orm";
+import { type AnyColumn, count, isNull, max, sql } from "drizzle-orm";
 import { revalidateTag, unstable_cache } from "next/cache";
 import type { z } from "zod";
 import { db } from "@/db/drizzle";
 import { projects, records } from "@/db/schema";
 import {
   type CreateProjectResult,
+  JOINER_CHARACTERS,
   type ProjectField,
   type ProjectInput,
   projectRules,
@@ -39,6 +40,11 @@ function raiseRecord() {
   `);
 }
 
+/** Two names that look the same are the same: no joiners, one kind of space. */
+const plainName = (name: AnyColumn | string) => sql`trim(regexp_replace(
+  translate(lower(${name}), ${JOINER_CHARACTERS}, ''), '\\s+', ' ', 'g'
+))`;
+
 async function saveProject({
   description,
   githubRepoUrl,
@@ -51,7 +57,7 @@ async function saveProject({
       lower(trim(${projects.githubRepoUrl}))
       from '^(?:https?://)?(?:www[.])?(github[.]com/[^/?#]+/[^/?#]+)'
     ),
-    '[.]git$', ''
+    '([.]git)+$', ''
   ) = ${githubRepoUrl.replace("https://", "")}`;
 
   try {
@@ -66,7 +72,7 @@ async function saveProject({
               SELECT 1 FROM ${projects}
               WHERE ${sameRepo}
                 OR (
-                  lower(${projects.name}) = lower(${name})
+                  ${plainName(projects.name)} = ${plainName(name)}
                   AND ${projects.resetDate} IS NULL
                 )
             ) AS duplicate,
