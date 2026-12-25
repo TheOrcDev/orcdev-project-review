@@ -58,10 +58,16 @@ export const episodeStatus = z.enum(["planned", "live", "ended"]);
 
 export const episodeRules = z.object({
   number: episodeNumber,
-  /** With a time zone, like `new Date(...).toISOString()`. Null: no date yet. */
+  /** The status the form showed. It can be old, and then its start is too. */
+  shownStatus: episodeStatus,
+  /**
+   * With a time zone, like `new Date(...).toISOString()`. Null: no date yet.
+   * Left out: not edited, so the stored one stays.
+   */
   startsAt: z.iso
     .datetime({ error: "Enter a date and time.", offset: true })
-    .nullable(),
+    .nullable()
+    .optional(),
   /** Links: empty means none. */
   twitchUrl: link("Twitch", TWITCH),
   xUrl: link("X", X),
@@ -74,7 +80,11 @@ export type EpisodeStatus = z.infer<typeof episodeStatus>;
 
 /** Expected problems are returned, because production hides thrown messages. */
 export type EpisodeResult =
-  | { ok: true }
+  | {
+      /** The status changed meanwhile, so an edited start was not saved. */
+      keptStart?: boolean;
+      ok: true;
+    }
   | {
       fields?: Partial<Record<EpisodeField, string>>;
       message: string;

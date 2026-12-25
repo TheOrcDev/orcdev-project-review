@@ -60,6 +60,12 @@ function toDraft(episode: Episode): Draft {
   };
 }
 
+interface Edit {
+  draft: Draft;
+  /** The episode as the form showed it when typing began. */
+  shown: Episode;
+}
+
 const noChanges = () => () => undefined;
 
 /** Times are in the browser's time zone, which the server does not know. */
@@ -90,7 +96,7 @@ function StreamForm({
   const live = episodes.find((item) => item.status === "live");
   const [chosen, setChosen] = useState(live?.number ?? nextNumber);
   // Null while the form shows exactly what is stored.
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [edit, setEdit] = useState<Edit | null>(null);
   const [failure, setFailure] =
     useState<Extract<EpisodeResult, { ok: false }>>();
   const [action, setAction] = useState<EpisodeStatus | "save">();
@@ -99,12 +105,12 @@ function StreamForm({
 
   const episode =
     episodes.find((item) => item.number === chosen) ?? episodes[0];
-  const values = draft ?? toDraft(episode);
+  const values = edit?.draft ?? toDraft(episode);
   const { number, status } = episode;
 
   function choose(next: number) {
     setChosen(next);
-    setDraft(null);
+    setEdit(null);
     setFailure(undefined);
     heading.current?.focus();
     heading.current?.scrollIntoView({ block: "nearest" });
@@ -123,8 +129,12 @@ function StreamForm({
       );
       startTransition(() => {
         if (result.ok) {
-          setDraft(null);
-          toast(message);
+          setEdit(null);
+          toast(
+            result.keptStart
+              ? `${message}. Its start time was kept, because the stream changed meanwhile.`
+              : message
+          );
         } else {
           setFailure(result);
         }
@@ -132,19 +142,29 @@ function StreamForm({
     });
   }
 
+  function type(change: Partial<Draft>) {
+    setEdit({
+      draft: { ...values, ...change },
+      shown: edit?.shown ?? episode,
+    });
+  }
+
   function save() {
+    const { startsAt, ...links } = values;
+    const shown = edit?.shown ?? episode;
+    const typedStart = startsAt ? new Date(startsAt).toISOString() : null;
     return saveEpisode({
-      ...values,
+      ...links,
       number,
-      startsAt: values.startsAt
-        ? new Date(values.startsAt).toISOString()
-        : null,
+      shownStatus: shown.status,
+      // Only when it was edited: this tab may not know the real start yet.
+      startsAt: startsAt === toDraft(shown).startsAt ? undefined : typedStart,
     });
   }
 
   /** Going live also saves what is typed, so a pasted link is never lost. */
   async function changeStatus(next: EpisodeStatus) {
-    if (draft) {
+    if (edit) {
       const saved = await save();
       if (!saved.ok) {
         return saved;
@@ -231,9 +251,7 @@ function StreamForm({
             hint="In your own time zone. Visitors see theirs."
             label="Start"
             name="startsAt"
-            onChange={(event) =>
-              setDraft({ ...values, startsAt: event.target.value })
-            }
+            onChange={(event) => type({ startsAt: event.target.value })}
             type="datetime-local"
             value={values.startsAt}
           />
@@ -246,9 +264,7 @@ function StreamForm({
               key={name}
               label={label}
               name={name}
-              onChange={(event) =>
-                setDraft({ ...values, [name]: event.target.value })
-              }
+              onChange={(event) => type({ [name]: event.target.value })}
               placeholder={placeholder}
               spellCheck={false}
               value={values[name]}
