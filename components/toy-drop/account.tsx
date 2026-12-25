@@ -71,11 +71,11 @@ function SignedIn({ className }: { className?: string }) {
 
 /** The sign-in page says what happened, and leads back here afterwards. */
 function signInPath() {
-  const { pathname, search } = location;
+  const { hash, pathname, search } = location;
   const back =
     pathname === "/login"
       ? new URLSearchParams(search).get("callbackURL")
-      : pathname + search;
+      : pathname + search + hash;
   const query = new URLSearchParams({ signedOut: "true" });
   if (back) {
     query.set("callbackURL", back);
