@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { type ReactNode, Suspense, useState } from "react";
 import { flushSync } from "react-dom";
 import { PageHeader } from "@/components/toy-drop/page";
 import { Skeleton } from "@/components/toy-drop/skeleton";
@@ -8,7 +8,8 @@ import { SubmitProjectForm } from "./submit-project-form";
 import { SubmitSuccess } from "./submit-success";
 import { ToyBox } from "./toy-box";
 
-export function SubmitProject() {
+/** `invite` is for after submitting. It comes from the server, see page.tsx. */
+export function SubmitProject({ invite }: { invite: ReactNode }) {
   const [submittedName, setSubmittedName] = useState<string>();
 
   function submitAnother() {
@@ -22,7 +23,11 @@ export function SubmitProject() {
 
   if (submittedName) {
     return (
-      <SubmitSuccess name={submittedName} onSubmitAnother={submitAnother} />
+      <SubmitSuccess
+        invite={invite}
+        name={submittedName}
+        onSubmitAnother={submitAnother}
+      />
     );
   }
 
