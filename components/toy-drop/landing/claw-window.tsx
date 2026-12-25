@@ -88,7 +88,7 @@ export function ClawWindow({ waiting }: { waiting: number }) {
         <b className="font-display font-normal text-[2.5rem] leading-[.9] md:text-[3.25rem]">
           {waiting}
         </b>{" "}
-        <span className="font-bold text-[0.8125rem] md:text-[0.9375rem]">
+        <span className="font-bold text-sm md:text-[1.0625rem]">
           in the queue
         </span>
       </p>

@@ -50,7 +50,10 @@ function YourVote({ takeFocus }: { takeFocus: boolean }) {
 function VoteCount({ count }: { count: number }) {
   return (
     <p>
-      <span className="font-display text-4xl leading-none">{count}</span>{" "}
+      {/* Not the display font: its 0 closes up into a blob on a stream. */}
+      <span className="font-extrabold text-4xl tabular-nums leading-none">
+        {count}
+      </span>{" "}
       {count === 1 ? "vote" : "votes"}
     </p>
   );
