@@ -1,10 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { formatStreamTime, HOME_TIME_ZONE } from "../stream-time";
+import { StreamTime } from "../stream-time";
 
-const NO_DATE = "follow for the date";
-const SOON = "starting soon";
 const MAX_TIMEOUT_MS = 2_147_483_647;
 /** Timers can fire a little early, so aim just past the start. */
 const TIMER_MARGIN_MS = 50;
@@ -27,10 +25,9 @@ function onStart(startsAt: string | null, callback: () => void): () => void {
 }
 
 /**
- * The next stream in the visitor's own time. The server and the first paint use
- * OrcDev's time zone. A date that has passed is never shown: the page can be a
- * few minutes old, so close to the start the server sends no time at all, and
- * an open page drops the date by itself.
+ * The next stream in the visitor's own time. A date that has passed is never
+ * shown: the page can be a few minutes old, so close to the start it says no
+ * time at all, and an open page drops the date by itself.
  */
 export function NextStream({
   isSoon,
@@ -39,32 +36,18 @@ export function NextStream({
   isSoon: boolean;
   startsAt: string | null;
 }) {
-  const text = useSyncExternalStore(
+  const isAhead = useSyncExternalStore(
     (callback) => onStart(startsAt, callback),
-    () =>
-      startsAt && Date.parse(startsAt) > Date.now()
-        ? formatStreamTime(startsAt)
-        : NO_DATE,
-    () => {
-      if (!startsAt) {
-        return NO_DATE;
-      }
-      return isSoon ? SOON : formatStreamTime(startsAt, HOME_TIME_ZONE);
-    }
+    () => startsAt !== null && Date.parse(startsAt) > Date.now(),
+    () => startsAt !== null
   );
-  const isDate = startsAt && text !== NO_DATE && text !== SOON;
 
-  // A browser may name a month or time zone differently than the server does.
+  if (!(startsAt && isAhead)) {
+    return <span>Next stream: follow for the date</span>;
+  }
   return (
     <span>
-      Next stream:{" "}
-      {isDate ? (
-        <time dateTime={startsAt} suppressHydrationWarning>
-          {text}
-        </time>
-      ) : (
-        text
-      )}
+      Next stream: {isSoon ? "starting soon" : <StreamTime iso={startsAt} />}
     </span>
   );
 }
