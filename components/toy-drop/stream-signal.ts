@@ -1,3 +1,5 @@
+const TIMEOUT_MS = 8000;
+
 export interface StreamSignal {
   /** The secret word for the Horde pick can be typed now. */
   isWordOpen: boolean;
@@ -5,25 +7,17 @@ export interface StreamSignal {
   page: string;
 }
 
-/** For `page`: the server's answer and an open front page both use this. */
-export function pageSignal(stream: {
-  pickCount: number;
-  picks: { id: string }[];
-  state: { phase: string };
-  waiting: number;
-}): string {
-  const { pickCount, picks, state, waiting } = stream;
-  return [state.phase, picks.at(0)?.id, pickCount, waiting].join();
-}
-
 /**
- * What open pages ask instead of loading themselves again. Null when there is
- * no good answer: then the page stays as it is, and the next check tries again.
- * A page that reloads without a connection would be gone.
+ * Ask this before router.refresh() on a timer: when a refresh fails, the
+ * browser leaves the page. Null means no good answer, so stay and ask later.
  */
 export async function readStreamSignal(): Promise<StreamSignal | null> {
   try {
-    const response = await fetch("/api/stream");
+    const response = await fetch("/api/stream", {
+      // Asks the server each time, and an unchanged answer has no body.
+      cache: "no-cache",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
     return response.ok ? await response.json() : null;
   } catch {
     return null;
