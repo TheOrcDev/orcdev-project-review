@@ -1,7 +1,7 @@
 "use server";
 
 import { randomInt } from "node:crypto";
-import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db/drizzle";
@@ -20,6 +20,8 @@ const RULES_VERSION = "equal-v1";
 const MAX_DRAWS = 3;
 const PREVIEW_COUNT = 10;
 const MAX_REASON_LENGTH = 200;
+/** For a slow first request. Shorter than one pick takes on screen. */
+const LOST_PICK_MARGIN_MS = 5000;
 
 const uuid = z.uuid();
 const voidAction = z.enum(["put_back", "discard"]);
@@ -56,6 +58,9 @@ export type StartPickResult =
     }
   | { status: "empty" }
   | Failure;
+
+/** `nothing`: no pick was given to that request, so it is safe to draw. */
+export type LostPickResult = StartPickResult | { status: "nothing" };
 
 export type ArchiveResult =
   | { archived: number; episode: number | null; status: "archived" }
@@ -144,6 +149,20 @@ const readPick = (requestId: string) =>
     .orderBy(desc(eq(picks.requestId, requestId)))
     .limit(1);
 
+/** Why a pick must not be shown as a new one, or null. */
+function findEnd(pick: {
+  archivedAt: Date | null;
+  voidedAt: Date | null;
+}): Failure | null {
+  if (!(pick.archivedAt || pick.voidedAt)) {
+    return null;
+  }
+  return {
+    message: `That pick was ${pick.voidedAt ? "undone" : "already archived"}. Press again for a new one.`,
+    status: "error",
+  };
+}
+
 function somePreviews(names: string[]): string[] {
   const start = randomInt(names.length || 1);
   return [...names.slice(start), ...names.slice(0, start)].slice(
@@ -193,13 +212,11 @@ export async function startPick(
         ? (await db.batch([takeLock(), closePick(seen), save, read]))[3]
         : (await db.batch([takeLock(), save, read]))[2];
 
-      if (pick?.voidedAt) {
-        return {
-          message: "That pick was undone. Press again for a new one.",
-          status: "error",
-        };
-      }
       if (pick) {
+        const end = findEnd(pick);
+        if (end) {
+          return end;
+        }
         return {
           pick: { id: pick.id, poolSize: pick.poolSize, project: pick.project },
           previews: somePreviews(
@@ -220,6 +237,74 @@ export async function startPick(
       message: "The queue changed while picking. Press again.",
       status: "error",
     };
+  } catch (error) {
+    return failure(error, "Picking failed. Press again.");
+  }
+}
+
+/**
+ * Ask this before `startPick` when the answer to a press got lost. That press
+ * may have been given a pick from another tab, which can be closed by now. Then
+ * `startPick` would not know about it and draw a second one.
+ *
+ * `waitedMs` is the time since the first press. Whatever was open since then is
+ * what that press got, or would have got.
+ */
+export async function findLostPick(
+  requestId: string,
+  seenId: string | null,
+  waitedMs: number
+): Promise<LostPickResult> {
+  if (!(await isAdmin())) {
+    return UNAUTHORIZED;
+  }
+
+  try {
+    const request = uuid.parse(requestId);
+    const seen = uuid.nullable().parse(seenId);
+    const seconds =
+      (z.number().min(0).parse(waitedMs) + LOST_PICK_MARGIN_MS) / 1000;
+
+    // The lock lets a first request that is still running finish.
+    const [, [own], [pick]] = await db.batch([
+      takeLock(),
+      db
+        .select({ id: picks.id })
+        .from(picks)
+        .where(eq(picks.requestId, request)),
+      db
+        .select({
+          archivedAt: picks.archivedAt,
+          id: picks.id,
+          poolSize: picks.poolSize,
+          project: picks.project,
+          revealedAt: picks.revealedAt,
+          voidedAt: picks.voidedAt,
+        })
+        .from(picks)
+        .where(
+          and(
+            ne(picks.requestId, request),
+            sql`${picks.id} IS DISTINCT FROM ${seen}::uuid`,
+            sql`coalesce(least(${picks.revealedAt}, ${picks.voidedAt}), 'infinity')
+              >= now() - make_interval(secs => ${seconds}::float)`
+          )
+        )
+        .orderBy(asc(picks.pickedAt))
+        .limit(1),
+    ]);
+    // The press drew a pick of its own: `startPick` returns that one.
+    if (own || !pick) {
+      return { status: "nothing" };
+    }
+    return (
+      findEnd(pick) ?? {
+        pick: { id: pick.id, poolSize: pick.poolSize, project: pick.project },
+        previews: [],
+        recovered: pick.revealedAt === null,
+        status: "picked",
+      }
+    );
   } catch (error) {
     return failure(error, "Picking failed. Press again.");
   }
