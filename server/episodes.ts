@@ -45,7 +45,10 @@ function failure(error: unknown): EpisodeResult {
   };
 }
 
-/** Saves date and links, and adds the episode if it is new. Keeps the status. */
+/**
+ * Saves date and links, and adds the episode if it is new. Keeps the status. A
+ * form from before Go live or End stream cannot replace the real start.
+ */
 export async function saveEpisode(input: EpisodeInput): Promise<EpisodeResult> {
   if (!(await isAdmin())) {
     return UNAUTHORIZED;
@@ -67,33 +70,44 @@ export async function saveEpisode(input: EpisodeInput): Promise<EpisodeResult> {
     };
   }
 
-  const { number, startsAt, ...links } = parsed.data;
-  const details = {
-    ...links,
-    startsAt: startsAt ? new Date(startsAt) : null,
-  };
+  const { number, shownStatus, startsAt, ...links } = parsed.data;
+  const start = startsAt ? new Date(startsAt) : null;
+  const isEdited = startsAt !== undefined;
+  let stored: { startsAt: Date | null };
 
   try {
-    await db
+    [stored] = await db
       .insert(episodes)
       .values({
-        ...details,
+        ...links,
         number,
+        startsAt: start,
         // An episode that already has reviewed projects is a past one.
         status: sql`CASE WHEN EXISTS (
           SELECT 1 FROM ${reviewedProjects} WHERE ${reviewedProjects.batch} >= ${number}
         ) THEN 'ended' ELSE 'planned' END`,
       })
       .onConflictDoUpdate({
-        set: { ...details, updatedAt: sql`now()` },
+        set: {
+          ...links,
+          startsAt: isEdited
+            ? sql`CASE
+                WHEN ${episodes.status} = ${shownStatus} THEN ${start?.toISOString() ?? null}::timestamp
+                ELSE ${episodes.startsAt}
+              END`
+            : sql`${episodes.startsAt}`,
+          updatedAt: sql`now()`,
+        },
         target: episodes.number,
-      });
+      })
+      .returning({ startsAt: episodes.startsAt });
   } catch (error) {
     return failure(error);
   }
 
   updateTag(EPISODES_TAG);
-  return { ok: true };
+  const keptStart = isEdited && stored.startsAt?.getTime() !== start?.getTime();
+  return { keptStart, ok: true };
 }
 
 /**
