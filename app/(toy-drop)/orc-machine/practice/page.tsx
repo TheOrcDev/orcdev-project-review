@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { isAdmin } from "@/lib/admin";
+import { getRecord } from "@/server/projects";
 import { PracticeMachine } from "./lazy-machine";
 import styles from "./practice.module.css";
 
@@ -22,10 +23,11 @@ async function Practice() {
     );
   }
 
-  return <PracticeMachine />;
+  const { highest } = await getRecord();
+  return <PracticeMachine record={highest} />;
 }
 
-/** A rehearsal of the claw. It never reads or changes the real projects. */
+/** A rehearsal of the claw. Only the record is real, no project is. */
 export default function PracticePage() {
   return (
     <main className={styles.page}>

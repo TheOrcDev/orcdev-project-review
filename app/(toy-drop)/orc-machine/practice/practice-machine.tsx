@@ -63,7 +63,7 @@ function Choice<T extends number | string>({
   );
 }
 
-export function PracticeMachine() {
+export function PracticeMachine({ record }: { record: number }) {
   const [choice, setChoice] = useQueryStates(settings);
   const [round, setRound] = useState(0);
   const { answer, machine, pick, projects, seconds, sounds } = choice;
@@ -75,6 +75,7 @@ export function PracticeMachine() {
         key={`${projects}-${round}`}
         onRestart={() => setRound(round + 1)}
         pace={pick}
+        record={record}
         room={machine}
         seconds={seconds}
         size={projects}
@@ -151,6 +152,7 @@ interface PracticeRoundProps {
   answer: (typeof ANSWERS)[number];
   onRestart: () => void;
   pace: (typeof PACES)[number];
+  record: number;
   room: (typeof ROOMS)[number];
   seconds: number;
   size: number;

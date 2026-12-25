@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Badge } from "@/components/toy-drop/badge";
 import { Button } from "@/components/toy-drop/button";
 import { Page, PageHeader } from "@/components/toy-drop/page";
 import { Skeleton } from "@/components/toy-drop/skeleton";
@@ -8,6 +9,7 @@ import { TextLink } from "@/components/toy-drop/text-link";
 import { pageMetadata } from "@/config/site-metadata";
 import { isAdmin } from "@/lib/admin";
 import { getPool } from "@/server/picks";
+import { getRecord } from "@/server/projects";
 import { OrcMachine } from "./lazy-machine";
 
 export const metadata = pageMetadata({
@@ -20,8 +22,11 @@ export const metadata = pageMetadata({
   title: "The Orc Machine",
 });
 
-/** True during a stream too: visitors never see the machine itself here. */
-function Sleeping() {
+/**
+ * True during a stream too: visitors never see the machine itself here. The
+ * record is 0 when it could not be read.
+ */
+function Sleeping({ record }: { record: number }) {
   return (
     <div className="grid items-center gap-x-14 gap-y-8 md:grid-cols-2">
       <PageHeader
@@ -45,6 +50,11 @@ function Sleeping() {
           src="/toy-drop/claw-asleep.webp"
           width={1600}
         />
+        {record > 0 ? (
+          <Badge className="absolute top-5 left-5 text-xl">
+            Record {record}
+          </Badge>
+        ) : null}
       </div>
     </div>
   );
@@ -52,10 +62,12 @@ function Sleeping() {
 
 async function Machine() {
   if (!(await isAdmin())) {
-    return <Sleeping />;
+    const { highest } = await getRecord();
+    return <Sleeping record={highest} />;
   }
 
-  return <OrcMachine firstPool={await getPool()} />;
+  const [pool, { highest }] = await Promise.all([getPool(), getRecord()]);
+  return <OrcMachine firstPool={pool} record={highest} />;
 }
 
 export default function OrcMachinePage() {
