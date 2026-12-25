@@ -4,7 +4,6 @@
  * current beat of the show and never decides anything.
  */
 import {
-  AgXToneMapping,
   type Camera,
   DirectionalLight,
   DoubleSide,
@@ -45,7 +44,13 @@ import { Lens } from "./lens";
 import { Mirror } from "./mirror";
 import { Plates } from "./plates";
 import { type Pick, SCENE, type ToyKind } from "./scene-data";
-import { BLUR, FULL_SCREEN, HEIGHT_FRAGMENT, HEIGHT_VERTEX } from "./shaders";
+import {
+  BLUR,
+  FILM_CURVE,
+  FULL_SCREEN,
+  HEIGHT_FRAGMENT,
+  HEIGHT_VERTEX,
+} from "./shaders";
 import {
   layInPile,
   loadToy,
@@ -266,6 +271,8 @@ class PitStage implements Picture {
 
   #addPick(index: number, toy: Toy, patches: Patches) {
     if (!this.#isDisposed) {
+      // The quality may have changed while its shaders were built.
+      this.#showFur(toy);
       this.#toys.set(SCENE.picks[index].toy, toy);
       this.#plates.addHole(index, patches);
     }
@@ -453,8 +460,11 @@ class PitStage implements Picture {
     if (!toy) {
       return;
     }
-    if (this.#gaps.includes(index)) {
-      this.#fillGap(index);
+    // While few toys are loaded, it may lie in a gap or next to one.
+    for (const gap of this.#gaps) {
+      if (gap === index || SCENE.picks[gap].clash.includes(index)) {
+        this.#fillGap(gap);
+      }
     }
     this.#plates.prepare(index);
     const { group } = toy;
@@ -978,8 +988,7 @@ export const openPicture: OpenPicture = async (canvas, options) => {
     canvas,
     powerPreference: "high-performance",
   });
-  // The film curve of the rendered pictures.
-  renderer.toneMapping = AgXToneMapping;
+  renderer.toneMapping = FILM_CURVE;
   renderer.autoClear = false;
   try {
     const stage = new PitStage(renderer, await loadMachine(renderer), options);

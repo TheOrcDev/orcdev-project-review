@@ -343,8 +343,7 @@ class Stage implements Picture {
   setWinner(id: string) {
     const { pile } = this;
     let slot = this.#slots.indexOf(id);
-    const isFalling = pile.position[slot * 3 + 1] > 3;
-    if (slot < 0 || pile.isGone[slot] || isFalling) {
+    if (!this.#isInPile(slot)) {
       // Sent in a moment ago, or more projects than toys: another plain toy
       // stands for it. No name was on it, so nothing is swapped.
       slot = this.#standInFor(id);
@@ -988,10 +987,16 @@ class Stage implements Picture {
     this.#drawsLeft = Math.max(this.#drawsLeft, 2);
   }
 
+  /** There, and not still falling in from above. */
+  #isInPile(slot: number) {
+    const { isGone, position } = this.pile;
+    return slot >= 0 && !isGone[slot] && position[slot * 3 + 1] <= 3;
+  }
+
   /** Always finds a toy, even in an empty box. */
   #standInFor(id: string) {
     const { pile } = this;
-    const here = this.#slots.map((_, i) => i).filter((i) => !pile.isGone[i]);
+    const here = [...this.#slots.keys()].filter((i) => this.#isInPile(i));
     if (here.length === 0) {
       pile.add(0, -0.5, pile.radius, 0.35);
       return 0;
