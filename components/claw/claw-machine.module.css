@@ -476,7 +476,7 @@
   }
 }
 
-@container (min-width: 561px) and (max-width: 860px) {
+@container (min-width: 561px) and (max-width: 780px) {
   .machine[data-room="pit"] .volume {
     display: none;
   }
