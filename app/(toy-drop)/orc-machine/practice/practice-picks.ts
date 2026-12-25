@@ -70,12 +70,16 @@ export function usePracticePicks(size: number, answer: Answer) {
   const openPick = useRef<ClawWinner | null>(null);
   const isRetry = useRef(false);
 
-  async function onStart(): Promise<ClawWinner> {
+  async function onStart(signal: AbortSignal): Promise<ClawWinner | null> {
     const goesWrong = !isRetry.current;
     isRetry.current = goesWrong && (answer === "fails" || answer === "lost");
     await wait(answer === "slow" ? 4000 : 160);
     if (goesWrong && answer === "fails") {
       throw new Error("Practice: no connection");
+    }
+    if (signal.aborted) {
+      // Nobody waits for this one any more.
+      return null;
     }
     openPick.current ??= draw(pool);
     if (goesWrong && answer === "lost") {

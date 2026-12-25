@@ -271,6 +271,8 @@ class PitStage implements Picture {
 
   #addPick(index: number, toy: Toy, patches: Patches) {
     if (!this.#isDisposed) {
+      // The quality may have changed while its shaders were built.
+      this.#showFur(toy);
       this.#toys.set(SCENE.picks[index].toy, toy);
       this.#plates.addHole(index, patches);
     }
@@ -458,8 +460,11 @@ class PitStage implements Picture {
     if (!toy) {
       return;
     }
-    if (this.#gaps.includes(index)) {
-      this.#fillGap(index);
+    // While few toys are loaded, it may lie in a gap or next to one.
+    for (const gap of this.#gaps) {
+      if (gap === index || SCENE.picks[gap].clash.includes(index)) {
+        this.#fillGap(gap);
+      }
     }
     this.#plates.prepare(index);
     const { group } = toy;
