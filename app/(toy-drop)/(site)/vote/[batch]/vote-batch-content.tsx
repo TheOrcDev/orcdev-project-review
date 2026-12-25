@@ -13,6 +13,7 @@ import {
   votingRounds,
 } from "@/db/schema";
 import { auth } from "@/lib/auth";
+import { parseEpisodeNumber } from "@/lib/episode-rules";
 import { getEpisodes } from "@/server/episode-queries";
 import { streamLinks } from "../../episodes/recordings";
 import { getRoundStatus, RoundBadge } from "../round-status";
@@ -110,8 +111,8 @@ async function getStreamLink({
 
 export async function VoteBatchContent({ batch: batchStr }: { batch: string }) {
   await connection();
-  const batch = Number.parseInt(batchStr, 10);
-  if (Number.isNaN(batch)) {
+  const batch = parseEpisodeNumber(batchStr);
+  if (batch === null) {
     notFound();
   }
 

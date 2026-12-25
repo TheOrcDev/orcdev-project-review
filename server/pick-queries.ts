@@ -2,6 +2,7 @@ import "server-only";
 import { and, count, desc, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { picks, projects } from "@/db/schema";
+import { hasErrorCode } from "@/lib/db-errors";
 
 /** Stream viewers are several seconds behind, so public pages wait this long. */
 const PUBLIC_DELAY = sql`interval '30 seconds'`;
@@ -10,13 +11,7 @@ const PUBLIC_DELAY = sql`interval '30 seconds'`;
 const MISSING = ["42P01", "42703"];
 
 export function isMissingTable(error: unknown): boolean {
-  if (!(error instanceof Error)) {
-    return false;
-  }
-  return (
-    ("code" in error && MISSING.includes(String(error.code))) ||
-    isMissingTable(error.cause)
-  );
+  return MISSING.some((code) => hasErrorCode(error, code));
 }
 
 /** Projects in the pool, plus any pick the public must not notice yet. */

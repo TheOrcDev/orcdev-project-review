@@ -222,7 +222,7 @@ function findEntryProblem(check: JoinCheck): JoinHordeResult {
     );
   }
   return check.taken
-    ? refuse("project_already_in", "This project is already in the Horde draw.")
+    ? refuse("project_already_in", "This project is already in the Horde pick.")
     : refuse("error", "That did not work. Try again.");
 }
 

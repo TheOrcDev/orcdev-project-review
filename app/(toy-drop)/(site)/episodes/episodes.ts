@@ -71,7 +71,8 @@ export function countOf(count: number, what: string): string {
   return `${count} ${what}${count === 1 ? "" : "s"}`;
 }
 
-function shortAddress(url: string): string {
+/** "orcdev/tiny-tusk", also for older rows with another spelling. */
+export function shortAddress(url: string): string {
   return url
     .replace(GITHUB_RE, "")
     .replace(PROTOCOL_RE, "")

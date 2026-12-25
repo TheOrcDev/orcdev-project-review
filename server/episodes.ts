@@ -5,7 +5,11 @@ import { updateTag } from "next/cache";
 import { db } from "@/db/drizzle";
 import { episodes, reviewedProjects } from "@/db/schema";
 import { isAdmin } from "@/lib/admin";
-import { hasErrorCode, MISSING_TABLE, UNIQUE_VIOLATION } from "@/lib/db-errors";
+import {
+  hasErrorCode,
+  isMissingTable,
+  UNIQUE_VIOLATION,
+} from "@/lib/db-errors";
 import {
   type EpisodeField,
   type EpisodeInput,
@@ -34,7 +38,7 @@ function failure(error: unknown): EpisodeResult {
   }
   console.error("Saving an episode failed", error);
   return {
-    message: hasErrorCode(error, MISSING_TABLE)
+    message: isMissingTable(error)
       ? "The episodes table does not exist yet. Nothing was changed."
       : "The episode could not be saved. Try again.",
     ok: false,
