@@ -36,6 +36,13 @@
       "when": 1798147319932,
       "tag": "0004_add-episodes-table",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798149046707,
+      "tag": "0005_add-horde-pick",
+      "breakpoints": true
     }
   ]
 }

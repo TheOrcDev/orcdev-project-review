@@ -178,7 +178,16 @@ function readPick(requestId: string) {
   const isOwn = eq(picks.requestId, requestId);
   const isNoted = sql`coalesce(${picks.id}::text = ${notedPick(requestId)}, false)`;
   return db
-    .select()
+    .select({
+      archivedAt: picks.archivedAt,
+      id: picks.id,
+      poolSize: picks.poolSize,
+      project: picks.project,
+      projectId: picks.projectId,
+      requestId: picks.requestId,
+      revealedAt: picks.revealedAt,
+      voidedAt: picks.voidedAt,
+    })
     .from(picks)
     .where(or(isOwn, isNoted, isOpen))
     .orderBy(desc(isOwn), desc(isNoted))
