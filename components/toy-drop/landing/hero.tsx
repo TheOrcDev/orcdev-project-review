@@ -188,17 +188,26 @@ function After({
           )}
         </>
       }
-      badge={<Badge>Episode {episode.number} has ended</Badge>}
-      finePrint={
-        <NextStream isSoon={nextIsSoon} startsAt={next?.startsAt ?? null} />
+      badge={
+        <Badge>
+          {next ? (
+            <NextStream isSoon={nextIsSoon} startsAt={next.startsAt} />
+          ) : (
+            `Episode ${episode.number} has ended`
+          )}
+        </Badge>
       }
-      finePrintOnPhone
+      finePrint={
+        next ? CONTENTS : <NextStream isSoon={false} startsAt={null} />
+      }
+      finePrintOnPhone={!next}
       title={
         pickCount > 0
           ? `${countWord(pickCount)} got out of the box.`
           : `That was episode ${episode.number}.`
       }
     >
+      {next ? `Episode ${episode.number} has ended. ` : ""}
       Watch the reviews
       {votingOpen ? ", then vote for the pick you liked most" : ""}.
       {waiting <= NEARLY_EMPTY

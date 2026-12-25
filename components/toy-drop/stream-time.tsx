@@ -43,8 +43,11 @@ function describeStart(iso: string, timeZone?: string): [string, string] {
   ];
 }
 
-/** Writes the visitor's time over the server's, before the browser paints it. */
-const localize = `(function(){var time=document.currentScript.previousElementSibling;try{(${describeStart.toString()})(time.dateTime).forEach(function(text,index){time.children[index].textContent=text})}catch(e){}})()`;
+/**
+ * Writes the visitor's time over the server's. A browser may paint before it
+ * gets here, so with JavaScript on, the time and its badge wait for this.
+ */
+const localize = `(function(){var time=document.currentScript.previousElementSibling;try{(${describeStart.toString()})(time.dateTime).forEach(function(text,index){time.children[index].textContent=text})}catch(e){}time.removeAttribute("data-pending")})()`;
 
 const noChanges = () => () => undefined;
 
@@ -60,10 +63,15 @@ export function StreamTime({ iso }: { iso: string }) {
     isFromServer ? HOME_TIME_ZONE : undefined
   );
 
-  // The script has changed both texts by the time React compares them.
+  // The script has changed all this by the time React compares it.
   return (
     <>
-      <time dateTime={iso}>
+      <time
+        className="not-noscript:data-pending:invisible"
+        data-pending={isFromServer || undefined}
+        dateTime={iso}
+        suppressHydrationWarning
+      >
         <span aria-hidden suppressHydrationWarning>
           {text}
         </span>

@@ -13,6 +13,8 @@ export function Badge({
     <span
       className={cn(
         "inline-flex w-fit items-center gap-2 rounded-lg px-3.5 py-1.5 font-bold text-base leading-snug",
+        // Its size may still change, see StreamTime.
+        "not-noscript:has-[[data-pending]]:invisible",
         tone === "live" ? "bg-red text-white" : toneClass[tone],
         className
       )}
