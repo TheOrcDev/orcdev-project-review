@@ -12,8 +12,9 @@ import {
 import { buttonState } from "./button-state";
 import styles from "./claw-machine.module.css";
 import { FIRST_VIEW, Machine, type MachineSettings } from "./machine";
+import still from "./pit/files/base.webp";
 import { type PutBack, ResultCard } from "./result-card";
-import type { Pace, Room, SoundSet } from "./settings";
+import { INSIDES, type Pace, type Room, type SoundSet } from "./settings";
 import type { AskForWinner } from "./show";
 import type { ClawToy, ClawWinner } from "./types";
 
@@ -139,7 +140,8 @@ export function ClawMachine({
     };
   }, [winner]);
 
-  const { label, mode, word } = buttonState(state, pool.length);
+  const inside = INSIDES[room];
+  const { label, mode, word } = buttonState(state, pool.length, inside);
   const isLoading = picture === "loading";
   // A pick that is being put back must not take the next one with it.
   const isUndoing = putBack?.isBusy === true;
@@ -150,7 +152,7 @@ export function ClawMachine({
   } else if (state === "error") {
     message = refusal || "No answer. Press again: it cannot pick twice.";
   } else if (mode === "empty" && state === "idle") {
-    message = "The box is empty. The claw waits for the first project.";
+    message = `The ${inside} is empty. The claw waits for the first project.`;
   }
   const announcement = winner
     ? `Picked: ${winner.name}. ${winner.description}`
@@ -196,13 +198,22 @@ export function ClawMachine({
       aria-label="The Orc Machine"
       className={styles.machine}
       data-picture={picture}
+      data-room={room}
       data-state={state}
       ref={rootRef}
     >
       {banner ? <p className={styles.banner}>{banner}</p> : null}
       <div className={styles.picture} ref={pictureRef}>
+        {room === "pit" && picture !== "3d" ? (
+          <div
+            className={styles.still}
+            style={{ backgroundImage: `url(${still.src})` }}
+          />
+        ) : null}
         {picture === "plain" && !winner ? (
-          <p className={styles.plain}>{pool.length} in the box</p>
+          <p className={styles.plain}>
+            {pool.length} in the {inside}
+          </p>
         ) : null}
 
         <button
@@ -247,9 +258,6 @@ export function ClawMachine({
             type="range"
             value={volume}
           />
-          {room === "pit" && picture === "3d" ? (
-            <span className={styles.count}>{pool.length} in the box</span>
-          ) : null}
           <button
             className={`${styles.control} ${styles.fullScreen}`}
             onClick={toggleFullScreen}

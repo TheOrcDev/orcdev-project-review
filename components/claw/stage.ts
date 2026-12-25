@@ -1019,7 +1019,5 @@ class Stage implements Picture {
   }
 }
 
-export const pictureOf =
-  (room: Room): OpenPicture =>
-  (canvas, options) =>
-    new Stage(canvas, { ...options, room });
+export const openPicture: OpenPicture = (canvas, options) =>
+  new Stage(canvas, { ...options, room: "cabinet" });
