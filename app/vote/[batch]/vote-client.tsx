@@ -201,12 +201,6 @@ export function VoteClient({
           );
         })}
       </div>
-
-      {isOpen && (
-        <p className="text-center text-muted-foreground text-xs">
-          You must star a project on GitHub before voting for it
-        </p>
-      )}
     </div>
   );
 }

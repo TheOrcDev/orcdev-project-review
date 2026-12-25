@@ -30,8 +30,7 @@ async function SleepingNotice() {
       </p>
 
       <p className="text-xs">
-        Want better odds? We also pick one project from the Discord community
-        each stream, so joining gives you an extra chance to get pulled. Hop in:{" "}
+        Want to talk about your project between streams? Come to our Discord:{" "}
         <Link className="underline" href="https://join.thehorde.dev/">
           Join the Horde
         </Link>
