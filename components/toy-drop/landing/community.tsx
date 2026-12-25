@@ -11,7 +11,7 @@ const ways = [
   {
     href: "/vote",
     link: "Vote for a pick",
-    text: "Star your favourite pick and vote for it after the stream.",
+    text: "Sign in and vote for your favorite pick after the stream.",
     title: "GitHub",
   },
   {
