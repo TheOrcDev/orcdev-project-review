@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { onSignedOutElsewhere } from "@/lib/signed-out";
+import { watchSignOut } from "@/lib/signed-out";
 
 /**
  * Loads the page again when it is older than the last sign-out: in other tabs,
@@ -9,6 +9,6 @@ import { onSignedOutElsewhere } from "@/lib/signed-out";
  * page keeps showing an account that is gone, or anything only for admins.
  */
 export function SignedOutWatcher() {
-  useEffect(onSignedOutElsewhere, []);
+  useEffect(watchSignOut, []);
   return null;
 }
