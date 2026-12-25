@@ -377,6 +377,20 @@
   border-radius: 50%;
 }
 
+/* At 150 or 200 percent browser zoom a row would cover the sign. */
+@container (min-width: 561px) and (max-width: 1100px) {
+  .machine:not([data-state="reveal"]) .controls {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .skip {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+}
+
 @container (max-width: 560px) {
   .picture {
     aspect-ratio: 4 / 5.4;
