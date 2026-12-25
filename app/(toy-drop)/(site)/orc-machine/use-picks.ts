@@ -101,6 +101,8 @@ export function usePicks(firstPool: readonly ClawToy[]) {
   const requestId = useRef<string | null>(null);
   /** Drawn, but its card is not on screen yet. */
   const coming = useRef<ShownPick | null>(null);
+  /** Found after a reload. Its name waits until the claw shows the card. */
+  const recovered = useRef<ShownPick | null>(null);
 
   /** New projects drop in. Not during a pick: its toy must stay in the box. */
   const refreshPool = useCallback(async () => {
@@ -116,8 +118,7 @@ export function usePicks(firstPool: readonly ClawToy[]) {
     try {
       const pick = await getOpenPick();
       if (pick && !coming.current) {
-        // It replaces any other card, or an undo would hit the wrong project.
-        setShown({ isRecovered: true, pick });
+        recovered.current = { isRecovered: true, pick };
         requestId.current = null;
         claw.current?.present(toWinner(pick));
       }
@@ -129,6 +130,7 @@ export function usePicks(firstPool: readonly ClawToy[]) {
   /** After an undo. A forgotten request cannot bring the pick back. */
   const takeCardAway = useCallback(() => {
     setShown(null);
+    recovered.current = null;
     requestId.current = null;
     claw.current?.close();
     refreshPool();
@@ -173,6 +175,12 @@ export function usePicks(firstPool: readonly ClawToy[]) {
       setNotice(toNotice(result));
     }
     throw new Refusal(result.message);
+  }
+
+  /** It replaces any other card, or an undo would hit the wrong project. */
+  function onPresent() {
+    setShown(recovered.current);
+    recovered.current = null;
   }
 
   function onReveal(winner: ClawWinner) {
@@ -228,6 +236,7 @@ export function usePicks(firstPool: readonly ClawToy[]) {
     keep,
     notice,
     onArchived,
+    onPresent,
     onReveal,
     onStart,
     pool,

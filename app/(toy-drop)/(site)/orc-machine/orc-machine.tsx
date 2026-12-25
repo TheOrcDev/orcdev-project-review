@@ -19,6 +19,7 @@ export function OrcMachine({ firstPool }: { firstPool: readonly ClawToy[] }) {
     keep,
     notice,
     onArchived,
+    onPresent,
     onReveal,
     onStart,
     pool,
@@ -36,6 +37,7 @@ export function OrcMachine({ firstPool }: { firstPool: readonly ClawToy[] }) {
         <ClawMachine
           {...CLAW_DEFAULTS}
           onDone={refreshPool}
+          onPresent={onPresent}
           onReveal={onReveal}
           onStart={onStart}
           pool={pool}
