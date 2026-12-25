@@ -10,10 +10,5 @@ import { isWordOpen } from "@/server/word-open";
 export async function GET() {
   const [stream, wordOpen] = await Promise.all([getStream(), isWordOpen()]);
   const signal: StreamSignal = { isWordOpen: wordOpen, page: signalOf(stream) };
-  return Response.json(signal, {
-    headers: {
-      // Shared by all viewers for a moment, before it reaches the server.
-      "Cache-Control": "public, s-maxage=5, stale-while-revalidate=30",
-    },
-  });
+  return Response.json(signal);
 }
