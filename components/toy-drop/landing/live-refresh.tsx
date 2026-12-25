@@ -11,8 +11,8 @@ const AGAIN_MS = 3000;
 const MAX_AGAIN = 3;
 
 /**
- * Keeps an open front page up to date while someone looks at it: the queue, the
- * picks and going live. A hidden tab asks nothing, and at once when it is back.
+ * Keeps an open page up to date while someone looks at it: the queue, the picks
+ * and going live. A hidden tab asks nothing, and at once when it is back.
  */
 export function LiveRefresh({
   isLive,

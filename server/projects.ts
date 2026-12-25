@@ -1,7 +1,7 @@
 "use server";
 
 import { count, isNull, max, sql } from "drizzle-orm";
-import { unstable_cache, updateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import type { z } from "zod";
 import { db } from "@/db/drizzle";
 import { projects, records } from "@/db/schema";
@@ -12,9 +12,8 @@ import {
   projectRules,
 } from "@/lib/project-rules";
 import { reserveSubmission } from "@/lib/submission-limit";
-import { countPublicPool, QUEUE_TAG } from "@/server/pick-queries";
+import { QUEUE_TAG } from "@/server/pick-queries";
 
-const PROJECTS_TAG = "projects";
 /** The record from before it was stored. */
 const FIRST_RECORD = 123;
 /** Only stops a flood: the biggest queue ever was 123 for a whole stream. */
@@ -146,19 +145,6 @@ export async function createProject(
   updateTag(QUEUE_TAG);
   return result;
 }
-
-export const getProjectCount = unstable_cache(
-  async () => {
-    try {
-      return await countPublicPool();
-    } catch (error) {
-      throw new Error("Failed to get project count", { cause: error });
-    }
-  },
-  ["project-count"],
-  // Short, because a reveal becomes public by waiting, not by a refresh.
-  { revalidate: 10, tags: [PROJECTS_TAG, QUEUE_TAG] }
-);
 
 /** Only reads: it runs on every page. `createProject` stores the record. */
 export async function getRecord() {

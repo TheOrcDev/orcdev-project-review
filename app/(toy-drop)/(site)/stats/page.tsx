@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
-import { TotalProjects } from "@/components/total-projects";
 import { Button } from "@/components/toy-drop/button";
 import { Card } from "@/components/toy-drop/card";
+import { LiveRefresh } from "@/components/toy-drop/landing/live-refresh";
+import { signalOf } from "@/components/toy-drop/landing/live-signal";
+import { getStream } from "@/components/toy-drop/landing/queries";
 import { Page, PageHeader } from "@/components/toy-drop/page";
 import { pageMetadata } from "@/config/site-metadata";
 
@@ -23,7 +24,10 @@ export const metadata: Metadata = {
   },
 };
 
-export default function StatsPage() {
+export default async function StatsPage() {
+  // The same copy as the front page, so both always show the same number.
+  const stream = await getStream();
+
   return (
     <Page className="gap-10 lg:grid lg:grid-cols-2 lg:items-center lg:gap-16">
       <PageHeader
@@ -44,12 +48,14 @@ export default function StatsPage() {
         <p className="font-display text-3xl">In the queue</p>
         <div className="toy-blister mt-6 grid min-h-72 place-items-center px-4 py-10 md:min-h-96">
           <p className="font-display text-[clamp(7rem,17vw,16rem)] leading-none">
-            <Suspense fallback={<span className="invisible">0</span>}>
-              <TotalProjects />
-            </Suspense>
+            {stream.waiting}
           </p>
         </div>
       </Card>
+      <LiveRefresh
+        isLive={stream.state.phase === "live"}
+        shown={signalOf(stream)}
+      />
     </Page>
   );
 }
