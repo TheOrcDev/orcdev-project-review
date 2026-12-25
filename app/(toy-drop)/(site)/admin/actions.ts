@@ -16,6 +16,8 @@ export type CreateRoundField =
 export interface CreateRoundState {
   error?: string;
   fieldErrors?: Partial<Record<CreateRoundField, string>>;
+  /** What was typed, so the form can show it again after an error. */
+  values?: Record<CreateRoundField, string>;
 }
 
 function readField(formData: FormData, name: CreateRoundField): string {
@@ -65,6 +67,12 @@ export async function createVotingRound(
   const title = readField(formData, "title");
   const livestreamUrlRaw = readField(formData, "livestreamUrl");
   const durationDaysRaw = readField(formData, "durationDays");
+  const values = {
+    batch: batchRaw,
+    durationDays: durationDaysRaw,
+    livestreamUrl: livestreamUrlRaw,
+    title,
+  };
 
   const fieldErrors: NonNullable<CreateRoundState["fieldErrors"]> = {};
 
@@ -94,6 +102,7 @@ export async function createVotingRound(
     return {
       error: "Fix the highlighted fields and try again.",
       fieldErrors,
+      values,
     };
   }
 
@@ -114,9 +123,12 @@ export async function createVotingRound(
   } catch {
     return {
       error: "Could not create the voting round. Try again.",
+      values,
     };
   }
 
+  // The front page links to the vote after a stream.
+  revalidatePath("/");
   revalidatePath("/admin");
   revalidatePath("/vote");
   return {};

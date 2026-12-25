@@ -55,6 +55,13 @@ export async function POST(req: Request) {
     );
   }
 
+  if (new Date() <= round.closesAt) {
+    return NextResponse.json(
+      { error: "Voting has not closed yet" },
+      { status: 400 }
+    );
+  }
+
   // Count votes per project
   const allVotes = await db
     .select()
