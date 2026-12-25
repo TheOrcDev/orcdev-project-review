@@ -9,10 +9,9 @@ import { JoinArea } from "./join-area";
 export const metadata: Metadata = pageMetadata({
   description:
     "One pick every stream comes from makers who joined in. Type the word you hear on stream.",
-  // The front page's picture, until this page has its own.
   picture: {
-    alt: "A red claw lifts a painted toy orc out of a box of plain ones",
-    name: "landing",
+    alt: "A plain toy orc above a box full of toys, with the words: The word is",
+    name: "join",
   },
   title: "The Horde pick",
 });
