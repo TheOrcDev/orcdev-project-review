@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/db/drizzle";
 import { accounts, reviewedProjects, votes, votingRounds } from "@/db/schema";
 import { auth } from "@/lib/auth";
+import { hasErrorCode, UNIQUE_VIOLATION } from "@/lib/db-errors";
 
 const MIN_ACCOUNT_AGE_DAYS = 90;
 const MIN_PUBLIC_REPOS = 3;
@@ -162,6 +163,13 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, votedFor: project.name });
   } catch (error) {
+    // Two votes at the same moment: the database keeps the first one.
+    if (hasErrorCode(error, UNIQUE_VIOLATION)) {
+      return NextResponse.json(
+        { error: "You already voted in this round" },
+        { status: 409 }
+      );
+    }
     console.error("Vote error:", error);
     return NextResponse.json(
       { error: "Something went wrong" },
