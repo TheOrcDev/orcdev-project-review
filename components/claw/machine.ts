@@ -467,7 +467,8 @@ export class Machine {
 
   #tick(now: number) {
     this.#frame = requestAnimationFrame((time) => this.#tick(time));
-    const gap = now - this.#lastFrame;
+    // A frame's own time can lie just before the last event.
+    const gap = Math.max(0, now - this.#lastFrame);
     const isRunning = this.#show.state === "running";
     const stage = this.#stage;
     if (stage && !(isRunning || this.#isOnScreen)) {
