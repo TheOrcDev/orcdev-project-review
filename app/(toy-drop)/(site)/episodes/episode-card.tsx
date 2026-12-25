@@ -1,4 +1,4 @@
-import { ArrowUpRight, Play } from "lucide-react";
+import { ArrowUpRight, Play, Trophy, Vote } from "lucide-react";
 import { OrcPicture } from "@/components/toy-drop/orc-picture";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { packTone, toneClass } from "@/components/toy-drop/tones";
@@ -10,6 +10,7 @@ export function EpisodeCard({
   number,
   projects,
   searching,
+  vote,
   watch,
 }: Episode & { searching: boolean }) {
   return (
@@ -60,7 +61,7 @@ export function EpisodeCard({
           </li>
         ))}
       </ul>
-      {watch.length > 0 ? (
+      {watch.length > 0 || vote ? (
         <ul className="flex flex-wrap gap-x-5 pt-3 pl-2">
           {watch.map((place) => (
             <li key={place.name}>
@@ -74,8 +75,37 @@ export function EpisodeCard({
               </TextLink>
             </li>
           ))}
+          {vote ? (
+            <li>
+              <VoteLink number={number} vote={vote} />
+            </li>
+          ) : null}
         </ul>
       ) : null}
     </article>
+  );
+}
+
+function VoteLink({
+  number,
+  vote,
+}: {
+  number: number;
+  vote: NonNullable<Episode["vote"]>;
+}) {
+  const Icon = vote === "open" ? Vote : Trophy;
+  const text = vote === "open" ? "Vote for a pick" : "See the winner";
+
+  return (
+    <TextLink
+      aria-label={`${text}, episode ${number}`}
+      className="inline-flex min-h-11 items-center gap-2"
+      href={`/vote/${number}`}
+      // One per box, and most visitors are signed out and would be redirected.
+      prefetch={false}
+    >
+      <Icon aria-hidden className="size-4" />
+      {text}
+    </TextLink>
   );
 }
