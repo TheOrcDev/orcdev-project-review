@@ -66,7 +66,7 @@ export function HordeWord({
   return (
     <section className="flex flex-col items-start gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl">The secret word</h2>
+        <h2 className="text-2xl">The secret word</h2>
         {isOpen ? <Badge tone="leaf">Open</Badge> : null}
       </div>
 

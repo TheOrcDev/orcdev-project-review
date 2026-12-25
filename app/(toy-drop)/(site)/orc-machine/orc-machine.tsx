@@ -128,7 +128,7 @@ export function OrcMachine({
             )}
           </section>
           <section className="flex flex-col items-start gap-3">
-            <h2 className="text-xl">Horde pick</h2>
+            <h2 className="text-2xl">Horde pick</h2>
             <p>
               One pick per stream, only from makers who joined in. It also
               closes the word.

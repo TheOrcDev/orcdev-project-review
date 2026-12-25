@@ -5,10 +5,9 @@ import { pageMetadata } from "@/config/site-metadata";
 
 export const metadata: Metadata = pageMetadata({
   description: "How projects get picked on stream, in plain words.",
-  // The front page's picture, until this page has its own.
   picture: {
-    alt: "A red claw lifts a painted toy orc out of a box of plain ones",
-    name: "landing",
+    alt: "A painted toy orc in its box, called fair-orc",
+    name: "rules",
   },
   title: "The rules",
 });
