@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { Account } from "./account";
 import { MobileMenu } from "./mobile-menu";
 import { headerLinks } from "./nav";
 import { CurrentNavLinks, NavLinks } from "./nav-links";
@@ -27,6 +28,8 @@ export function SiteHeader() {
           </Suspense>
         </ul>
       </nav>
+      {/* Out of the flow, so nothing moves once it is known who is signed in. */}
+      <Account className="absolute top-4 right-12 hidden max-w-60 lg:block min-[84rem]:top-13" />
       <MobileMenu />
     </header>
   );

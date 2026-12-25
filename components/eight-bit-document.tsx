@@ -11,6 +11,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { ActiveThemeProvider } from "@/components/active-theme";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
+import { SignedOutWatcher } from "@/components/signed-out-watcher";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -45,6 +46,7 @@ export function EightBitDocument({ children }: { children: ReactNode }) {
                 <Toaster />
               </div>
               <Footer />
+              <SignedOutWatcher />
               <Analytics />
             </ActiveThemeProvider>
           </ThemeProvider>
