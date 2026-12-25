@@ -5,20 +5,20 @@ import { Skeleton } from "@/components/toy-drop/skeleton";
 import { pageMetadata } from "@/config/site-metadata";
 import { db } from "@/db/drizzle";
 import { votingRounds } from "@/db/schema";
+import { parseEpisodeNumber } from "@/lib/episode-rules";
 import { metadata as notFoundMetadata } from "../../not-found";
 import { VoteBatchContent } from "./vote-batch-content";
 
-const EPISODE_NUMBER = /^[1-9]\d{0,3}$/;
-
 /** Only asks whether the round exists, so no result can end up in a title. */
-async function roundExists(batch: string): Promise<boolean> {
-  if (!EPISODE_NUMBER.test(batch)) {
+async function roundExists(text: string): Promise<boolean> {
+  const batch = parseEpisodeNumber(text);
+  if (batch === null) {
     return false;
   }
   const rounds = await db
     .select({ batch: votingRounds.batch })
     .from(votingRounds)
-    .where(eq(votingRounds.batch, Number(batch)))
+    .where(eq(votingRounds.batch, batch))
     .limit(1);
 
   return rounds.length > 0;

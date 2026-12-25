@@ -44,7 +44,7 @@ export function CreateRoundForm({
           defaultValue={values?.batch ?? ""}
           error={fieldErrors?.batch}
           id="batch"
-          label="Episode number (batch)"
+          label="Episode number"
           min={1}
           name="batch"
           placeholder="18"
