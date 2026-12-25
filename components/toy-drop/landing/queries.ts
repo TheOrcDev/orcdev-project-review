@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, gte, lte } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
+import { VOTING_ENABLED } from "@/config/voting";
 import { db } from "@/db/drizzle";
 import {
   episodes as episodesTable,
@@ -12,10 +13,14 @@ import { isMissingTable } from "@/lib/db-errors";
 import {
   EPISODES_TAG,
   type Episode,
+  getNextEpisodeNumber,
   toStreamState,
 } from "@/server/episode-queries";
-import { countPublicPool, getLatestPicks } from "@/server/pick-queries";
-import { expectedStart } from "./expected-start";
+import {
+  countPublicPool,
+  getLatestPicks,
+  QUEUE_TAG,
+} from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
 const PACKS = 4;
@@ -90,16 +95,17 @@ async function readEpisodes(): Promise<Episode[]> {
  */
 export async function getStream() {
   "use cache";
-  cacheTag(PROJECTS_TAG, EPISODES_TAG);
+  cacheTag(PROJECTS_TAG, QUEUE_TAG, EPISODES_TAG);
   cacheLife({ expire: 300, revalidate: 10, stale: 30 });
 
   const now = new Date();
-  const [waiting, picks, episodes] = await Promise.all([
+  const [waiting, picks, episodes, nextNumber] = await Promise.all([
     countPublicPool(),
     getLatestPicks(ALL_PICKS),
     readEpisodes(),
+    getNextEpisodeNumber(),
   ]);
-  const state = toStreamState(episodes, now.getTime());
+  const state = toStreamState(episodes, now.getTime(), nextNumber);
   const label =
     state.phase === "after"
       ? `Episode ${state.episode.number}`
@@ -108,9 +114,6 @@ export async function getStream() {
   const nextStart = state.phase === "live" ? null : state.next?.startsAt;
 
   return {
-    /** Only the time: links of a planned stream are not public yet. */
-    expectedAt:
-      state.phase === "live" ? null : expectedStart(episodes, now.getTime()),
     nextIsSoon: nextStart
       ? Date.parse(nextStart) - now.getTime() < SOON_MS
       : false,
@@ -126,6 +129,7 @@ export async function getStream() {
     ),
     state,
     votingOpen:
+      VOTING_ENABLED &&
       state.phase === "after" &&
       (await isVotingOpen(state.episode.number, now)),
     waiting,

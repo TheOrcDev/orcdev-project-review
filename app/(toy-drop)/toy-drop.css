@@ -65,6 +65,67 @@
     border-radius: 0.5rem;
   }
 
+  /*
+   * Selected text. Every surface says which colours stand out on it: an ink box
+   * on light ones, a yellow box on dark and red ones. Not fully solid, because
+   * Safari makes solid colours see-through. Forced colours keep the system's.
+   */
+  :root,
+  [class*="bg-"] {
+    --selected-box: #17211bfc;
+    --selected-text: var(--color-box);
+    --selected-letter: var(--color-box);
+  }
+
+  :root,
+  .bg-box {
+    --selected-letter: var(--color-white);
+  }
+
+  .bg-ink,
+  .bg-red,
+  .from-red {
+    --selected-box: #ffc61afc;
+    --selected-text: var(--color-ink);
+  }
+
+  /* biome-ignore-start lint/suspicious/useBaseline: a browser without ::selection keeps its own colours */
+  @media (forced-colors: none) {
+    ::selection {
+      color: var(--selected-text);
+      text-shadow: none;
+      background-color: var(--selected-box);
+    }
+
+    /* The lines of big type are so close that a box would cover the letters
+       above it. These letters become outlined stickers instead. */
+    :where(
+      :is(h1, h2, h3, h4, .font-display),
+      :is(h1, h2, h3, h4, .font-display) *
+    ):where(:not(.font-sans))::selection {
+      --o: max(1px, 0.02em);
+      --d: max(0.7px, 0.014em);
+      color: var(--selected-letter);
+      text-shadow:
+        var(--o) 0 var(--color-ink),
+        calc(var(--o) * -1) 0 var(--color-ink),
+        0 var(--o) var(--color-ink),
+        0 calc(var(--o) * -1) var(--color-ink),
+        var(--d) var(--d) var(--color-ink),
+        calc(var(--d) * -1) var(--d) var(--color-ink),
+        var(--d) calc(var(--d) * -1) var(--color-ink),
+        calc(var(--d) * -1) calc(var(--d) * -1) var(--color-ink);
+      background-color: transparent;
+    }
+
+    /* Pictures stay clean. Safari also fills the empty space of boxes around
+       text and pictures, for example next to the badge above a title. */
+    :where(img, svg, canvas, :has(h1, img, canvas))::selection {
+      background-color: transparent;
+    }
+  }
+  /* biome-ignore-end lint/suspicious/useBaseline: end of the selected text */
+
   @media (prefers-reduced-motion: no-preference) {
     html {
       scroll-behavior: smooth;

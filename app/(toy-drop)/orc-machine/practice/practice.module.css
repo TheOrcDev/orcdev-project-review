@@ -1,0 +1,94 @@
+.page {
+  box-sizing: border-box;
+  display: grid;
+  gap: 24px;
+  align-content: start;
+  min-height: 100vh;
+  padding: 24px max(16px, calc(50vw - 560px)) 48px;
+  font-family: var(--font-onest), sans-serif;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: #17211b;
+  background: #ffc61a;
+}
+
+.page > * {
+  min-width: 0;
+}
+
+.page a {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.header h1,
+.panel h2 {
+  font-family: var(--font-bagel), sans-serif;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.header h1 {
+  margin-bottom: 8px;
+  font-size: clamp(32px, 5vw, 52px);
+}
+
+.panel h2 {
+  margin-bottom: 6px;
+  font-size: 26px;
+}
+
+.panel {
+  padding: 20px 24px 24px;
+  background: #fff;
+  border-radius: 20px;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 20px;
+  margin-top: 16px;
+}
+
+.choice {
+  min-width: 0;
+}
+
+.choice legend {
+  font-weight: 800;
+}
+
+.choice label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+@supports (accent-color: red) {
+  .choice input {
+    accent-color: #dd1f1c;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.page :focus-visible {
+  outline: 4px solid #17211b;
+  outline-offset: 3px;
+}

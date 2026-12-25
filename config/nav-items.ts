@@ -1,3 +1,5 @@
+import { VOTING_ENABLED } from "./voting";
+
 export const menuItems = [
   {
     href: "/submit-project",
@@ -28,7 +30,7 @@ export const commandMenuGroups = [
       { href: "/stats", label: "STATS" },
       { href: "/login", label: "LOGIN" },
       { href: "/admin", label: "ADMIN" },
-      { href: "/vote", label: "VOTE" },
+      ...(VOTING_ENABLED ? [{ href: "/vote", label: "VOTE" }] : []),
     ],
   },
 ];

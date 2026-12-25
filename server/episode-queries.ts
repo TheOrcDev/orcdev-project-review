@@ -6,6 +6,7 @@ import { db } from "@/db/drizzle";
 import { episodes, reviewedProjects } from "@/db/schema";
 import { isMissingTable } from "@/lib/db-errors";
 import type { EpisodeStatus } from "@/lib/episode-rules";
+import { LATE_MS } from "@/lib/stream-times";
 
 export const EPISODES_TAG = "episodes";
 const PROJECTS_TAG = "projects";
@@ -76,7 +77,12 @@ export const getReviewedProjects = unstable_cache(
 );
 
 /** What the hero shows, worked out from stored episodes and the time. */
-export function toStreamState(all: Episode[], now: number): StreamState {
+export function toStreamState(
+  all: Episode[],
+  now: number,
+  /** The episode the next archive makes: older ones are over, live or not. */
+  nextNumber: number
+): StreamState {
   const live = all.find((episode) => episode.status === "live");
   if (live) {
     return { episode: live, phase: "live" };
@@ -84,11 +90,14 @@ export function toStreamState(all: Episode[], now: number): StreamState {
 
   const startOf = (episode: Episode) =>
     episode.startsAt ? Date.parse(episode.startsAt) : Number.NaN;
-  // Never a past date: a planned stream that is late has no date to show.
+  // A planned stream may start late, so it stays the next one for a while.
   const next =
     all
       .filter(
-        (episode) => episode.status === "planned" && startOf(episode) > now
+        (episode) =>
+          episode.status === "planned" &&
+          episode.number >= nextNumber &&
+          startOf(episode) > now - LATE_MS
       )
       .sort((a, b) => startOf(a) - startOf(b))
       .at(0) ?? null;
@@ -107,7 +116,12 @@ export function toStreamState(all: Episode[], now: number): StreamState {
 /** Depends on the time, so call it inside a Suspense boundary. */
 export async function getStreamState(): Promise<StreamState> {
   await connection();
-  return toStreamState(await getEpisodes(), Date.now());
+  const [all, reviewed] = await Promise.all([
+    getEpisodes(),
+    // Newest episode first. Without it, only an archived one may show longer.
+    getReviewedProjects().catch(() => []),
+  ]);
+  return toStreamState(all, Date.now(), (reviewed.at(0)?.batch ?? 0) + 1);
 }
 
 /** The number archiving will give to the picks of the current stream. */

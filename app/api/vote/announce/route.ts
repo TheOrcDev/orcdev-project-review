@@ -2,6 +2,7 @@ import { and, count, eq, isNull } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { VOTING_ENABLED, VOTING_OFF_MESSAGE } from "@/config/voting";
 import { db } from "@/db/drizzle";
 import { accounts, votes, votingRounds } from "@/db/schema";
 import { auth } from "@/lib/auth";
@@ -13,6 +14,10 @@ const announceBody = z.object({
 });
 
 export async function POST(req: Request) {
+  if (!VOTING_ENABLED) {
+    return NextResponse.json({ error: VOTING_OFF_MESSAGE }, { status: 403 });
+  }
+
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
