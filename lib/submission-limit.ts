@@ -1,17 +1,15 @@
 import "server-only";
 import { isIPv6 } from "node:net";
 import { headers } from "next/headers";
+import { createRecentLimit, type Place } from "@/lib/recent-limit";
 
-const WINDOW_MS = 10 * 60 * 1000;
 /** Leaves room for several people behind one address. */
 const MAX_PER_ADDRESS = 30;
-const MAX_ADDRESSES = 5000;
 const IPV6_GROUPS = 8;
 const IPV6_NETWORK_GROUPS = 4;
 const IPV4_IN_IPV6 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i;
 
-/** Saved submissions per address. In memory, so per server instance. */
-const recent = new Map<string, number[]>();
+const takePlace = createRecentLimit(MAX_PER_ADDRESS, 10);
 
 /** One IPv6 connection has a whole /64 of addresses, so they count as one. */
 export function addressKey(address: string): string {
@@ -42,38 +40,9 @@ async function visitorKey(): Promise<string | null> {
 
 /**
  * Takes a place for this submission, or returns null when its address has none
- * left. Taken before saving, so many at once cannot slip through. Call
- * `release` when nothing was saved.
+ * left. Call `release` when nothing was saved.
  */
-export async function reserveSubmission(): Promise<{
-  release: () => void;
-} | null> {
+export async function reserveSubmission(): Promise<Place | null> {
   const key = await visitorKey();
-  if (!key) {
-    return { release: () => undefined };
-  }
-
-  const now = Date.now();
-  const times = (recent.get(key) ?? []).filter((at) => now - at < WINDOW_MS);
-  if (times.length >= MAX_PER_ADDRESS) {
-    return null;
-  }
-
-  // Adding it again moves the address to the end, so the oldest go first.
-  recent.delete(key);
-  recent.set(key, [...times, now]);
-  if (recent.size > MAX_ADDRESSES) {
-    const [oldest] = recent.keys();
-    recent.delete(oldest);
-  }
-
-  return {
-    release: () => {
-      const current = recent.get(key) ?? [];
-      const index = current.indexOf(now);
-      if (index >= 0) {
-        recent.set(key, current.toSpliced(index, 1));
-      }
-    },
-  };
+  return key ? takePlace(key) : { release: () => undefined };
 }

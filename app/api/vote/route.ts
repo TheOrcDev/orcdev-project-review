@@ -4,16 +4,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { VOTING_ENABLED, VOTING_OFF_MESSAGE } from "@/config/voting";
 import { db } from "@/db/drizzle";
-import { accounts, reviewedProjects, votes, votingRounds } from "@/db/schema";
+import { reviewedProjects, votes, votingRounds } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { hasErrorCode, UNIQUE_VIOLATION } from "@/lib/db-errors";
-
-const MIN_ACCOUNT_AGE_DAYS = 90;
-const MIN_PUBLIC_REPOS = 3;
-
-function daysBetween(d1: Date, d2: Date): number {
-  return Math.floor((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24));
-}
+import { checkGitHubAccount } from "@/lib/github-account";
 
 export async function POST(request: Request) {
   if (!VOTING_ENABLED) {
@@ -82,67 +76,16 @@ export async function POST(request: Request) {
       );
     }
 
-    // 4. Get GitHub account info (access token from accounts table)
-    const [account] = await db
-      .select()
-      .from(accounts)
-      .where(
-        and(
-          eq(accounts.userId, session.user.id),
-          eq(accounts.providerId, "github")
-        )
-      )
-      .limit(1);
-
-    if (!account?.accessToken) {
+    // 4. Check the GitHub account: age and public repos
+    const account = await checkGitHubAccount(session.user.id, "vote");
+    if (!account.ok) {
       return NextResponse.json(
-        { error: "GitHub account not linked" },
-        { status: 400 }
+        { error: account.message },
+        { status: account.status }
       );
     }
 
-    // Fetch GitHub user info
-    const ghUserRes = await fetch("https://api.github.com/user", {
-      headers: {
-        Accept: "application/vnd.github+json",
-        Authorization: `Bearer ${account.accessToken}`,
-      },
-    });
-
-    if (!ghUserRes.ok) {
-      return NextResponse.json(
-        { error: "Failed to verify GitHub account" },
-        { status: 500 }
-      );
-    }
-
-    const ghUser = await ghUserRes.json();
-    const githubUsername = ghUser.login as string;
-    const accountCreatedAt = new Date(ghUser.created_at as string);
-    const publicRepos = ghUser.public_repos as number;
-    const accountAgeDays = daysBetween(accountCreatedAt, now);
-
-    // 5. Check account age
-    if (accountAgeDays < MIN_ACCOUNT_AGE_DAYS) {
-      return NextResponse.json(
-        {
-          error: `GitHub account must be at least ${MIN_ACCOUNT_AGE_DAYS} days old (yours: ${accountAgeDays} days)`,
-        },
-        { status: 403 }
-      );
-    }
-
-    // 6. Check public repos
-    if (publicRepos < MIN_PUBLIC_REPOS) {
-      return NextResponse.json(
-        {
-          error: `You need at least ${MIN_PUBLIC_REPOS} public repos to vote (you have ${publicRepos})`,
-        },
-        { status: 403 }
-      );
-    }
-
-    // 7. Check no double vote (also enforced by DB unique constraint)
+    // 5. Check no double vote (also enforced by DB unique constraint)
     const [existingVote] = await db
       .select()
       .from(votes)
@@ -156,11 +99,11 @@ export async function POST(request: Request) {
       );
     }
 
-    // 8. Cast vote
+    // 6. Cast vote
     await db.insert(votes).values({
-      githubAccountAgeDays: accountAgeDays,
-      githubPublicRepos: publicRepos,
-      githubUsername,
+      githubAccountAgeDays: account.ageDays,
+      githubPublicRepos: account.publicRepos,
+      githubUsername: account.username,
       projectId,
       roundId,
       userId: session.user.id,
