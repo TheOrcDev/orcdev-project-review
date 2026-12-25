@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/toy-drop/button";
 import { Card } from "@/components/toy-drop/card";
 import { TextAreaField, TextField } from "@/components/toy-drop/field";
+import { focusFirstError } from "@/components/toy-drop/focus-first-error";
 import { Notice } from "@/components/toy-drop/notice";
 import {
   type CreateProjectResult,
@@ -92,11 +93,7 @@ export function SubmitProjectForm({
 
   function showErrors(fieldErrors: FieldErrors) {
     setErrors(fieldErrors);
-    requestAnimationFrame(() => {
-      formElement.current
-        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
-        ?.focus();
-    });
+    requestAnimationFrame(() => focusFirstError(formElement.current));
   }
 
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
@@ -156,7 +153,7 @@ export function SubmitProjectForm({
     <Card>
       <form
         aria-label="Submit your project"
-        className="flex flex-col gap-6"
+        className="flex flex-col gap-6 *:scroll-my-6"
         noValidate
         onSubmit={handleSubmit}
         ref={formElement}
