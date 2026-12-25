@@ -11,6 +11,8 @@ export interface EpisodeProject {
 export interface Episode {
   number: number;
   projects: EpisodeProject[];
+  /** Empty until the video is added in admin. */
+  watch: { name: string; url: string }[];
 }
 
 const PROTOCOL_RE = /^https?:\/\//i;
@@ -33,6 +35,7 @@ export function groupByEpisode(projects: SelectReviewedProject[]): Episode[] {
   return [...episodes].map(([number, episodeProjects]) => ({
     number,
     projects: episodeProjects.sort((a, b) => a.name.localeCompare(b.name)),
+    watch: [],
   }));
 }
 
