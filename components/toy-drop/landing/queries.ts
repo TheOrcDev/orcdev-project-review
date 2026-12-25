@@ -12,6 +12,7 @@ import { isMissingTable } from "@/lib/db-errors";
 import {
   EPISODES_TAG,
   type Episode,
+  getNextEpisodeNumber,
   toStreamState,
 } from "@/server/episode-queries";
 import {
@@ -97,12 +98,13 @@ export async function getStream() {
   cacheLife({ expire: 300, revalidate: 10, stale: 30 });
 
   const now = new Date();
-  const [waiting, picks, episodes] = await Promise.all([
+  const [waiting, picks, episodes, nextNumber] = await Promise.all([
     countPublicPool(),
     getLatestPicks(ALL_PICKS),
     readEpisodes(),
+    getNextEpisodeNumber(),
   ]);
-  const state = toStreamState(episodes, now.getTime());
+  const state = toStreamState(episodes, now.getTime(), nextNumber);
   const label =
     state.phase === "after"
       ? `Episode ${state.episode.number}`
