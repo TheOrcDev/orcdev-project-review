@@ -60,6 +60,12 @@ const STORAGE_KEY = "orc-machine-sound";
 const LOAD_TIMEOUT_MS = 10_000;
 /** The audio engine sleeps this long after a reveal. */
 const REST_AFTER_MS = 5000;
+/** A lost 3D picture is built again after this long, a few times per visit. */
+const COME_BACK_MS = 1000;
+const MAX_COME_BACKS = 5;
+/** Smooth picks before a lowered quality goes up again: 2, then 4, then 8. */
+const FIRST_GOOD_PICKS = 2;
+const MAX_GOOD_PICKS = 8;
 const MOVING: readonly (Beat | null)[] = ["travel", "drop", "lift", "carry"];
 const TYPING = "textarea, select, [contenteditable], input:not([type=range])";
 
@@ -88,14 +94,20 @@ function saveSoundChoice({ isMuted, volume }: MachineView) {
 export class Machine {
   #canvas: HTMLCanvasElement | null = null;
   #card: HTMLElement | null = null;
+  #comeBacks = 0;
   readonly #elements: Elements;
   #frame = 0;
+  #goodPicks = 0;
+  #goodPicksNeeded = FIRST_GOOD_PICKS;
   readonly #handlers: Handlers;
   #isClosed: boolean;
   #isOnScreen = true;
   #isSkippedFrame: boolean;
   #lastFrame = 0;
   readonly #listeners = new AbortController();
+  #LoadedStage: typeof Stage | null = null;
+  /** When the 3D was lost, or 0. */
+  #lostAt = 0;
   readonly #observers: { disconnect: () => void }[] = [];
   #picks = 0;
   /** Shown as soon as the picture is there. */
@@ -253,6 +265,7 @@ export class Machine {
         this.#stage?.finish();
         this.#handlers.onDone(event.winner);
         this.#stage?.sync(this.#settings.pool);
+        this.#restoreQuality();
         break;
       case "present":
         this.#stage?.setWinner(event.winner.id);
@@ -280,6 +293,8 @@ export class Machine {
     this.#picks += 1;
     if (isSkipped) {
       this.#stage?.setWinner(winner.id);
+    } else {
+      this.#goodPicks += 1;
     }
     this.#stage?.reveal(this.#isCalm);
     this.#sound.win(this.#isCalm);
@@ -353,12 +368,18 @@ export class Machine {
   }
 
   #openPicture(LoadedStage: typeof Stage) {
+    this.#LoadedStage = LoadedStage;
     const { picture, root } = this.#elements;
     const canvas = document.createElement("canvas");
     canvas.ariaHidden = "true";
     picture.prepend(canvas);
     this.#canvas = canvas;
-    canvas.addEventListener("webglcontextlost", () => this.#goPlain());
+    canvas.addEventListener("webglcontextlost", () => {
+      if (this.#canvas === canvas) {
+        this.#lostAt = performance.now();
+        this.#goPlain();
+      }
+    });
 
     const style = getComputedStyle(root);
     const display = style.getPropertyValue("--claw-display");
@@ -389,6 +410,30 @@ export class Machine {
       this.#dropPicture();
       this.#change({ picture: "plain" });
       this.#showEarly();
+    }
+  }
+
+  /** Sleep or a driver reset takes the 3D away. It returns between two picks. */
+  #comeBack(now: number) {
+    const { state, winner } = this.#show;
+    const isDue = this.#lostAt > 0 && now > this.#lostAt + COME_BACK_MS;
+    if (!(isDue && this.#LoadedStage) || state === "running") {
+      return;
+    }
+    this.#comeBacks += 1;
+    this.#lostAt = 0;
+    try {
+      this.#openPicture(this.#LoadedStage);
+      if (state === "reveal" && winner) {
+        this.#stage?.setWinner(winner.id);
+        this.#stage?.reveal(true);
+      }
+    } catch {
+      this.#lostAt = now;
+      this.#goPlain();
+    }
+    if (this.#comeBacks >= MAX_COME_BACKS) {
+      this.#LoadedStage = null;
     }
   }
 
@@ -470,6 +515,7 @@ export class Machine {
     // A frame's own time can lie just before the last event.
     const gap = Math.max(0, now - this.#lastFrame);
     const isRunning = this.#show.state === "running";
+    this.#comeBack(now);
     const stage = this.#stage;
     if (stage && !(isRunning || this.#isOnScreen)) {
       this.#lastFrame = now;
@@ -516,8 +562,23 @@ export class Machine {
   #keepUp(stage: Stage, gap: number, isRunning: boolean) {
     const isSlow = isRunning && gap > 24;
     this.#slowFrames = Math.max(0, this.#slowFrames + (isSlow ? 1 : -0.5));
-    if (this.#slowFrames > 25 && stage.lowerQuality()) {
+    if (this.#slowFrames > 25) {
       this.#slowFrames = 0;
+      // The reveal of this pick makes it 0.
+      this.#goodPicks = -1;
+      stage.lowerQuality();
+    }
+  }
+
+  /** One busy minute must not blur the rest of a stream. */
+  #restoreQuality() {
+    const isDue = this.#goodPicks >= this.#goodPicksNeeded;
+    if (isDue && this.#stage?.restoreQuality()) {
+      this.#goodPicks = 0;
+      this.#goodPicksNeeded = Math.min(
+        MAX_GOOD_PICKS,
+        this.#goodPicksNeeded * 2
+      );
     }
   }
 }
