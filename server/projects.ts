@@ -1,12 +1,7 @@
 "use server";
 
 import { count, desc, isNull, max, sql } from "drizzle-orm";
-import {
-  refresh,
-  revalidatePath,
-  revalidateTag,
-  unstable_cache,
-} from "next/cache";
+import { revalidateTag, unstable_cache } from "next/cache";
 import type { z } from "zod";
 import { db } from "@/db/drizzle";
 import { projects, records, reviewedProjects } from "@/db/schema";
@@ -138,9 +133,8 @@ export async function createProject(
     return result;
   }
 
+  // Not every page at once: without a database they could not be made again.
   revalidateTag(PROJECTS_TAG, "default");
-  revalidatePath("/", "layout");
-  refresh();
   return result;
 }
 
