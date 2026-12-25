@@ -1,5 +1,6 @@
 import type { SelectReviewedProject } from "@/db/schema";
 import type { Episode as StreamEpisode } from "@/server/episode-queries";
+import type { PublicRound } from "@/server/round-queries";
 import { streamLinks } from "./recordings";
 
 export interface EpisodeProject {
@@ -13,6 +14,8 @@ export interface EpisodeProject {
 export interface Episode {
   number: number;
   projects: EpisodeProject[];
+  /** Null without a round, before it opens, and until the winner is known. */
+  vote: "open" | "winner" | null;
   /** Empty until the video is added in admin. */
   watch: { name: string; url: string }[];
 }
@@ -28,7 +31,9 @@ export function groupByEpisode(
     SelectReviewedProject,
     "batch" | "githubRepoUrl" | "id" | "name"
   >[],
-  streams: StreamEpisode[]
+  streams: StreamEpisode[],
+  rounds: PublicRound[],
+  now: number
 ): Episode[] {
   const episodes = new Map<number, EpisodeProject[]>();
 
@@ -43,6 +48,10 @@ export function groupByEpisode(
   return [...episodes].map(([number, episodeProjects]) => ({
     number,
     projects: episodeProjects.sort((a, b) => a.name.localeCompare(b.name)),
+    vote: voteState(
+      rounds.find((round) => round.episode === number),
+      now
+    ),
     watch: streams
       // The links of a planned stream are a draft, not for visitors yet.
       .filter(
@@ -50,6 +59,21 @@ export function groupByEpisode(
       )
       .flatMap(streamLinks),
   }));
+}
+
+function voteState(
+  round: PublicRound | undefined,
+  now: number
+): Episode["vote"] {
+  if (!round) {
+    return null;
+  }
+  if (round.hasWinner) {
+    return "winner";
+  }
+  return Date.parse(round.opensAt) <= now && now <= Date.parse(round.closesAt)
+    ? "open"
+    : null;
 }
 
 /** Finds projects by name or GitHub address. "Tiny tusk" also finds "tiny-tusk". */
