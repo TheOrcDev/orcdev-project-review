@@ -44,7 +44,7 @@ export default function StatsPage() {
         <p className="font-display text-3xl">In the queue</p>
         <div className="toy-blister mt-6 grid min-h-72 place-items-center px-4 py-10 md:min-h-96">
           <p className="font-display text-[clamp(7rem,17vw,16rem)] leading-none">
-            <Suspense fallback="0">
+            <Suspense fallback={<span className="invisible">0</span>}>
               <TotalProjects />
             </Suspense>
           </p>

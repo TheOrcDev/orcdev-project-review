@@ -14,8 +14,11 @@ import {
   type Episode,
   toStreamState,
 } from "@/server/episode-queries";
-import { countPublicPool, getLatestPicks } from "@/server/pick-queries";
-import { expectedStart } from "./expected-start";
+import {
+  countPublicPool,
+  getLatestPicks,
+  QUEUE_TAG,
+} from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
 const PACKS = 4;
@@ -90,7 +93,7 @@ async function readEpisodes(): Promise<Episode[]> {
  */
 export async function getStream() {
   "use cache";
-  cacheTag(PROJECTS_TAG, EPISODES_TAG);
+  cacheTag(PROJECTS_TAG, QUEUE_TAG, EPISODES_TAG);
   cacheLife({ expire: 300, revalidate: 10, stale: 30 });
 
   const now = new Date();
@@ -108,9 +111,6 @@ export async function getStream() {
   const nextStart = state.phase === "live" ? null : state.next?.startsAt;
 
   return {
-    /** Only the time: links of a planned stream are not public yet. */
-    expectedAt:
-      state.phase === "live" ? null : expectedStart(episodes, now.getTime()),
     nextIsSoon: nextStart
       ? Date.parse(nextStart) - now.getTime() < SOON_MS
       : false,

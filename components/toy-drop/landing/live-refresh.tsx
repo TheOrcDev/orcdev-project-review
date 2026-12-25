@@ -3,48 +3,72 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { readStreamSignal } from "../stream-signal";
-import { isExpected } from "./expected-start";
 
+const CHECK_MS = 20_000;
 const LIVE_CHECK_MS = 10_000;
-const WAITING_CHECK_MS = 30_000;
+/** The page can be a moment older than the news, so look again soon. */
+const AGAIN_MS = 3000;
+const MAX_AGAIN = 3;
 
 /**
- * Keeps an open page up to date while someone looks at it: during a stream, and
- * around a planned start, so that the page goes live by itself.
+ * Keeps an open front page up to date while someone looks at it: the queue, the
+ * picks and going live. A hidden tab asks nothing, and at once when it is back.
  */
 export function LiveRefresh({
-  expectedAt,
+  isLive,
   shown,
 }: {
-  /** The planned start to wait for. Null while the stream is live. */
-  expectedAt: string | null;
+  isLive: boolean;
   shown: string;
 }) {
   const router = useRouter();
 
   useEffect(() => {
     let isGone = false;
-    const timer = setInterval(
-      async () => {
-        if (
-          document.visibilityState !== "visible" ||
-          (expectedAt && !isExpected(expectedAt, Date.now()))
-        ) {
-          return;
-        }
-        const signal = await readStreamSignal();
-        if (signal && signal.page !== shown && !isGone) {
-          router.refresh();
-        }
-      },
-      expectedAt ? WAITING_CHECK_MS : LIVE_CHECK_MS
-    );
+    let isAsking = false;
+    let again = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
+    async function check() {
+      if (isAsking || document.visibilityState !== "visible") {
+        return;
+      }
+      clearTimeout(timer);
+      isAsking = true;
+      const signal = await readStreamSignal();
+      isAsking = false;
+      if (isGone) {
+        return;
+      }
+
+      let next = isLive ? LIVE_CHECK_MS : CHECK_MS;
+      if (signal && signal.page !== shown) {
+        router.refresh();
+        if (again < MAX_AGAIN) {
+          again += 1;
+          next = AGAIN_MS;
+        }
+      }
+      timer = setTimeout(check, next);
+    }
+
+    /** A page that comes back from the browser's memory can be old. */
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) {
+        check();
+      }
+    }
+
+    check();
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("pageshow", onPageShow);
     return () => {
       isGone = true;
-      clearInterval(timer);
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("pageshow", onPageShow);
     };
-  }, [expectedAt, router, shown]);
+  }, [isLive, router, shown]);
 
   return null;
 }

@@ -1,7 +1,7 @@
 "use server";
 
 import { count, isNull, max, sql } from "drizzle-orm";
-import { revalidateTag, unstable_cache } from "next/cache";
+import { unstable_cache, updateTag } from "next/cache";
 import type { z } from "zod";
 import { db } from "@/db/drizzle";
 import { projects, records } from "@/db/schema";
@@ -12,7 +12,7 @@ import {
   projectRules,
 } from "@/lib/project-rules";
 import { reserveSubmission } from "@/lib/submission-limit";
-import { countPublicPool } from "@/server/pick-queries";
+import { countPublicPool, QUEUE_TAG } from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
 /** The record from before it was stored. */
@@ -141,8 +141,9 @@ export async function createProject(
     return result;
   }
 
-  // Not every page at once: without a database they could not be made again.
-  revalidateTag(PROJECTS_TAG, "default");
+  // At once, also in this browser. Only the queue, because without a database
+  // an updated page cannot be made again.
+  updateTag(QUEUE_TAG);
   return result;
 }
 
@@ -156,7 +157,7 @@ export const getProjectCount = unstable_cache(
   },
   ["project-count"],
   // Short, because a reveal becomes public by waiting, not by a refresh.
-  { revalidate: 10, tags: [PROJECTS_TAG] }
+  { revalidate: 10, tags: [PROJECTS_TAG, QUEUE_TAG] }
 );
 
 /** Only reads: it runs on every page. `createProject` stores the record. */
