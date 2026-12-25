@@ -56,6 +56,15 @@
   aspect-ratio: auto;
 }
 
+/* The photo of the pit, until the live one is there. Graded like it. */
+.still {
+  position: absolute;
+  inset: 0;
+  background-position: 50% 60%;
+  background-size: cover;
+  filter: saturate(1.22) contrast(1.07);
+}
+
 .picture canvas {
   position: absolute;
   inset: 0;
@@ -63,6 +72,10 @@
   width: 100%;
   height: 100%;
   touch-action: pan-y;
+}
+
+.machine:not([data-picture="3d"]) canvas {
+  visibility: hidden;
 }
 
 /* ---- the big button ---- */
@@ -159,8 +172,7 @@
   pointer-events: auto;
 }
 
-.machine .control,
-.count {
+.machine .control {
   flex: none;
   min-height: 40px;
   padding: 0 14px;
@@ -171,10 +183,6 @@
   white-space: nowrap;
   background: #17211bcc;
   border-radius: 99px;
-}
-
-.count {
-  background: #17211b;
 }
 
 .volume {
@@ -397,6 +405,154 @@
 
   .machine .next {
     font-size: 19px;
+  }
+}
+
+/* ---- the open pit ---- */
+
+.machine[data-room="pit"] {
+  background: #17181c;
+}
+
+/* Dark glass, bright tubes and a yellow frame: a ring for all of them. */
+.machine[data-room="pit"] .controls :focus-visible {
+  outline-color: #fff;
+  box-shadow: 0 0 0 3px #17211b;
+}
+
+/* The controls stand below, off the sign. The card needs that place. */
+.machine[data-room="pit"]:not([data-state="reveal"]) .controls {
+  top: auto;
+  bottom: 12px;
+}
+
+.machine[data-room="pit"] .plain {
+  top: 34%;
+  left: 50%;
+  width: auto;
+  padding: 6px 16px;
+  font-size: 20px;
+  color: #fff;
+  background: #17211b;
+  border-radius: 99px;
+  translate: -50% 0;
+}
+
+/* The message says it already. */
+.machine[data-room="pit"]:has(.message) .plain {
+  display: none;
+}
+
+/* In between they stand under each other, off the counter and the button. */
+@container (min-width: 561px) and (max-width: 1160px) {
+  .machine[data-room="pit"]:not([data-state="reveal"]) .controls {
+    right: auto;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .machine[data-room="pit"] .skip {
+    order: -1;
+    margin-left: 0;
+  }
+}
+
+@container (min-width: 561px) and (max-width: 860px) {
+  .machine[data-room="pit"] .volume {
+    display: none;
+  }
+}
+
+/* On a phone: on the dark glass, off the sign and the button. */
+@container (max-width: 560px) {
+  /* Wide enough for the whole sign. */
+  .machine[data-room="pit"]:not([data-full]) .picture {
+    aspect-ratio: 4 / 4.7;
+  }
+
+  /* One row of buttons, so that the toy has room above the card. It stays in
+     sight when a long name makes the card scroll. */
+  .machine[data-room="pit"] .actions {
+    position: sticky;
+    bottom: 0;
+    gap: 8px;
+    padding-top: 2px;
+    margin-top: 0.3em;
+    background: #ffc61a;
+    box-shadow: 0 14px 0 #ffc61a;
+  }
+
+  .machine[data-room="pit"] :is(.copy, .next) {
+    min-height: 44px;
+    padding: 0 2.8cqw;
+    font-size: min(16px, 4.3cqw);
+  }
+
+  /* In the free corner of the card, across from the cross. "Fixed" is fixed to
+     the card, because the card is moved with `translate`. */
+  .machine[data-room="pit"] .copyLink {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    font-size: 14px;
+  }
+
+  .machine[data-room="pit"][data-picture="plain"] .button {
+    bottom: calc(6cqw + 10px);
+    left: 33cqw;
+    width: 34cqw !important;
+    height: 34cqw !important;
+  }
+
+  .machine[data-room="pit"] .word {
+    font-size: 8cqw;
+  }
+
+  /* Between the controls and the button, also with three lines. */
+  .machine[data-room="pit"] .message {
+    top: 46%;
+    padding: 10px 14px;
+    font-size: 15px;
+  }
+
+  .machine[data-room="pit"] .next {
+    font-size: min(17px, 4.6cqw);
+  }
+
+  .machine[data-room="pit"] .volume {
+    display: none;
+  }
+
+  .machine[data-room="pit"]:not([data-state="reveal"]) .controls {
+    top: 21%;
+    bottom: auto;
+  }
+
+  .still {
+    background-position: 50% 50%;
+  }
+}
+
+/* Without 3D the photo stays, and its own button does the work. */
+@container (min-width: 561px) {
+  .machine[data-room="pit"][data-picture="plain"]:not([data-full]) .button {
+    top: 92.4%;
+    bottom: auto;
+    left: 50%;
+    width: 8.2% !important;
+    height: 9.6% !important;
+    background: transparent;
+    box-shadow: none;
+    translate: -50% -50%;
+  }
+
+  .machine[data-room="pit"][data-picture="plain"]:not([data-full])
+    .button:is([data-down], [data-mode="busy"]) {
+    background: #3c000059;
+  }
+
+  .machine[data-room="pit"]:not([data-full]) .word {
+    font-size: 2.3cqw;
   }
 }
 

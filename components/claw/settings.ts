@@ -11,13 +11,13 @@ export type Seconds = (typeof LENGTHS)[number];
 export type SoundSet = (typeof SOUND_SETS)[number];
 export type Pace = (typeof PACES)[number];
 
-/**
- * The one place to change the machine. OrcDev has NOT decided these three yet:
- * they are the plan's recommendations, so there is something to try.
- */
+/** What the machine calls its insides. */
+export const INSIDES: Record<Room, string> = { cabinet: "box", pit: "pit" };
+
+/** The one place to change the machine. OrcDev chose these three. */
 export const CLAW_DEFAULTS: { room: Room; seconds: Seconds; sounds: SoundSet } =
   {
-    room: "cabinet",
+    room: "pit",
     seconds: 12,
     sounds: "punchy",
   };
