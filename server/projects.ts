@@ -1,15 +1,10 @@
 "use server";
 
-import { count, desc, isNull, max, sql } from "drizzle-orm";
-import {
-  refresh,
-  revalidatePath,
-  revalidateTag,
-  unstable_cache,
-} from "next/cache";
+import { count, isNull, max, sql } from "drizzle-orm";
+import { revalidateTag, unstable_cache } from "next/cache";
 import type { z } from "zod";
 import { db } from "@/db/drizzle";
-import { projects, records, reviewedProjects } from "@/db/schema";
+import { projects, records } from "@/db/schema";
 import {
   type CreateProjectResult,
   type ProjectField,
@@ -146,9 +141,8 @@ export async function createProject(
     return result;
   }
 
+  // Not every page at once: without a database they could not be made again.
   revalidateTag(PROJECTS_TAG, "default");
-  revalidatePath("/", "layout");
-  refresh();
   return result;
 }
 
@@ -164,18 +158,6 @@ export const getProjectCount = unstable_cache(
   // Short, because a reveal becomes public by waiting, not by a refresh.
   { revalidate: 10, tags: [PROJECTS_TAG] }
 );
-
-export async function getReviewedProjects() {
-  try {
-    const allReviewedProjects = await db.query.reviewedProjects.findMany({
-      orderBy: desc(reviewedProjects.batch),
-    });
-
-    return allReviewedProjects;
-  } catch (error) {
-    throw new Error("Failed to get reviewed projects", { cause: error });
-  }
-}
 
 /** Only reads: it runs on every page. `createProject` stores the record. */
 export async function getRecord() {

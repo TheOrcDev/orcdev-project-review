@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withResponseHeaders } from "./config/response-headers";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -9,6 +10,22 @@ const nextConfig: NextConfig = {
     // TypeScript 7 has no JavaScript compiler API; Next typechecks via `tsc`.
     useTypeScriptCli: true,
   },
+  // The claw pictures are about a third of the size in AVIF.
+  images: { formats: ["image/avif", "image/webp"] },
+  // Both pages became /episodes. Temporary, so browsers do not remember it
+  // if the old pages ever come back.
+  redirects: () => [
+    {
+      destination: "/episodes",
+      permanent: false,
+      source: "/reviewed-projects",
+    },
+    {
+      destination: "/episodes#livestreams",
+      permanent: false,
+      source: "/livestreams",
+    },
+  ],
 };
 
-export default nextConfig;
+export default withResponseHeaders(nextConfig);

@@ -4,10 +4,11 @@ import { unstable_cache } from "next/cache";
 import { connection } from "next/server";
 import { db } from "@/db/drizzle";
 import { episodes, reviewedProjects } from "@/db/schema";
-import { hasErrorCode, MISSING_TABLE } from "@/lib/db-errors";
+import { isMissingTable } from "@/lib/db-errors";
 import type { EpisodeStatus } from "@/lib/episode-rules";
 
 export const EPISODES_TAG = "episodes";
+const PROJECTS_TAG = "projects";
 
 /** How long the landing page looks back at a stream, from `startsAt`. */
 const AFTER_STREAM_MS = 3 * 24 * 60 * 60 * 1000;
@@ -45,7 +46,7 @@ export const getEpisodes = unstable_cache(
       }));
     } catch (error) {
       // Public pages must keep working until the table is created.
-      if (hasErrorCode(error, MISSING_TABLE)) {
+      if (isMissingTable(error)) {
         return [];
       }
       throw error;
@@ -53,6 +54,25 @@ export const getEpisodes = unstable_cache(
   },
   ["episodes"],
   { revalidate: 60, tags: [EPISODES_TAG] }
+);
+
+/**
+ * Every archived project, newest episode first, with only what the Episodes
+ * page shows. Archiving a stream updates the tag, so the list is new at once.
+ */
+export const getReviewedProjects = unstable_cache(
+  () =>
+    db
+      .select({
+        batch: reviewedProjects.batch,
+        githubRepoUrl: reviewedProjects.githubRepoUrl,
+        id: reviewedProjects.id,
+        name: reviewedProjects.name,
+      })
+      .from(reviewedProjects)
+      .orderBy(desc(reviewedProjects.batch)),
+  ["reviewed-projects"],
+  { revalidate: 3600, tags: [PROJECTS_TAG] }
 );
 
 /** What the hero shows, worked out from stored episodes and the time. */
