@@ -52,6 +52,8 @@ interface Elements {
 interface Handlers {
   onChange: (view: MachineView) => void;
   onDone: (winner: ClawWinner) => void;
+  /** The card of a winner given to `present` is on screen. */
+  onPresent: (winner: ClawWinner) => void;
   onReveal: (winner: ClawWinner) => void;
   onStart: AskForWinner;
 }
@@ -270,6 +272,7 @@ export class Machine {
       case "present":
         this.#stage?.setWinner(event.winner.id);
         this.#stage?.reveal(true);
+        this.#handlers.onPresent(event.winner);
         break;
       case "empty":
         this.#sound.cut();
