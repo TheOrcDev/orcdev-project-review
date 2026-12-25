@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { db } from "@/db/drizzle";
 import { accounts, reviewedProjects, votes, votingRounds } from "@/db/schema";
 import { auth } from "@/lib/auth";
@@ -20,18 +21,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
-    const body = await request.json();
-    const { roundId, projectId } = body as {
-      roundId: string;
-      projectId: string;
-    };
-
-    if (!(roundId && projectId)) {
+    const body = z
+      .object({ projectId: z.uuid(), roundId: z.uuid() })
+      .safeParse(await request.json().catch(() => null));
+    if (!body.success) {
       return NextResponse.json(
         { error: "roundId and projectId are required" },
         { status: 400 }
       );
     }
+    const { projectId, roundId } = body.data;
 
     // 2. Check round is open
     const [round] = await db
