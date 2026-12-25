@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/toy-drop/button";
 import { Card } from "@/components/toy-drop/card";
 import { TextField } from "@/components/toy-drop/field";
+import { focusFirstError } from "@/components/toy-drop/focus-first-error";
 import { Notice } from "@/components/toy-drop/notice";
 import { type CreateRoundState, createVotingRound } from "./actions";
 import { getRoundSuggestion, type RoundSuggestion } from "./round-suggestion";
@@ -42,9 +43,7 @@ export function CreateRoundForm({
   useEffect(() => {
     hasTyped.current = Boolean(state.values);
     if (state.fieldErrors) {
-      form.current
-        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
-        ?.focus();
+      focusFirstError(form.current);
     }
   }, [state]);
 
@@ -78,7 +77,7 @@ export function CreateRoundForm({
     <Card>
       <form
         action={formAction}
-        className="flex flex-col gap-6"
+        className="flex flex-col gap-6 *:scroll-my-6"
         noValidate
         onInput={() => {
           hasTyped.current = true;
