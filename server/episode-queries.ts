@@ -6,6 +6,7 @@ import { db } from "@/db/drizzle";
 import { episodes, reviewedProjects } from "@/db/schema";
 import { isMissingTable } from "@/lib/db-errors";
 import type { EpisodeStatus } from "@/lib/episode-rules";
+import { LATE_MS } from "@/lib/stream-times";
 
 export const EPISODES_TAG = "episodes";
 const PROJECTS_TAG = "projects";
@@ -84,11 +85,12 @@ export function toStreamState(all: Episode[], now: number): StreamState {
 
   const startOf = (episode: Episode) =>
     episode.startsAt ? Date.parse(episode.startsAt) : Number.NaN;
-  // Never a past date: a planned stream that is late has no date to show.
+  // A planned stream may start late, so it stays the next one for a while.
   const next =
     all
       .filter(
-        (episode) => episode.status === "planned" && startOf(episode) > now
+        (episode) =>
+          episode.status === "planned" && startOf(episode) > now - LATE_MS
       )
       .sort((a, b) => startOf(a) - startOf(b))
       .at(0) ?? null;

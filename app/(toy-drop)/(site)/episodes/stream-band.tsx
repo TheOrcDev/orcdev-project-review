@@ -1,8 +1,8 @@
 import { connection } from "next/server";
 import { Badge } from "@/components/toy-drop/badge";
 import { Button } from "@/components/toy-drop/button";
+import { StreamStart } from "@/components/toy-drop/landing/next-stream";
 import { Section } from "@/components/toy-drop/page";
-import { StreamTime } from "@/components/toy-drop/stream-time";
 import { TextLink } from "@/components/toy-drop/text-link";
 import {
   type Episode,
@@ -29,8 +29,11 @@ export async function StreamBand() {
       <p className="font-display text-2xl leading-tight">
         Next stream: episode {state.next.number}
       </p>
-      <p className="font-bold">
-        <StreamTime iso={state.next.startsAt} />
+      <p className="font-bold first-letter:uppercase">
+        <StreamStart
+          isSoon={Date.parse(state.next.startsAt) <= Date.now()}
+          startsAt={state.next.startsAt}
+        />
       </p>
       {/* Like the front page: the other links stay private until it is live. */}
       <TextLink className={linkClass} href={state.next.youtubeUrl ?? CHANNEL}>
