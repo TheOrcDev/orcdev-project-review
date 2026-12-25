@@ -1,4 +1,6 @@
-const DEFAULT_PATH = "/vote";
+import { VOTING_ENABLED } from "@/config/voting";
+
+const DEFAULT_PATH = VOTING_ENABLED ? "/vote" : "/";
 // Any address does. It only shows whether the path leaves the site.
 const SITE = "https://site.invalid";
 

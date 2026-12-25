@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, gte, lte } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
+import { VOTING_ENABLED } from "@/config/voting";
 import { db } from "@/db/drizzle";
 import {
   episodes as episodesTable,
@@ -128,6 +129,7 @@ export async function getStream() {
     ),
     state,
     votingOpen:
+      VOTING_ENABLED &&
       state.phase === "after" &&
       (await isVotingOpen(state.episode.number, now)),
     waiting,

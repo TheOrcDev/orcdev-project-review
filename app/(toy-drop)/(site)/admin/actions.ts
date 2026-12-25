@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { VOTING_ENABLED, VOTING_OFF_MESSAGE } from "@/config/voting";
 import { db } from "@/db/drizzle";
 import { votingRounds } from "@/db/schema";
 import { isAdmin } from "@/lib/admin";
@@ -43,6 +44,9 @@ export async function createVotingRound(
 ): Promise<CreateRoundState> {
   if (!(await isAdmin())) {
     return { error: "Only the admin can create a voting round." };
+  }
+  if (!VOTING_ENABLED) {
+    return { error: VOTING_OFF_MESSAGE };
   }
 
   const batchRaw = readField(formData, "batch");
