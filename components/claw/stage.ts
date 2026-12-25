@@ -142,6 +142,7 @@ export class Stage {
   readonly #confetti: InstancedMesh;
   readonly #glowLight = new PointLight(LOOK.glow, 0, 7, 1.6);
   readonly #isLite: boolean;
+  readonly #keyLight = new DirectionalLight(LOOK.white, 1.7);
   readonly #layout: Layout;
   readonly #lookAt = vector(0, 1.7, 0);
   readonly #panel: ReturnType<typeof buildPanel>;
@@ -296,17 +297,28 @@ export class Stage {
     if (this.#quality <= 0.5) {
       return false;
     }
-    if (this.#quality < 0.8 && this.#hasShadows) {
-      // Nothing may cast any more, or the last shadow stays in mid-air.
-      this.#hasShadows = false;
-      this.#scene.traverse((object) => {
-        object.castShadow = false;
-      });
-      this.#renderer.shadowMap.needsUpdate = true;
+    if (this.#quality < 0.8) {
+      this.#setShadows(false);
     }
     this.#quality = Math.max(0.5, this.#quality - 0.2);
     this.resize(this.#width, this.#height);
     return true;
+  }
+
+  /** Returns false when the picture is at its best already. */
+  restoreQuality() {
+    if (this.#quality === 1) {
+      return false;
+    }
+    this.#quality = 1;
+    this.#setShadows(!this.#isLite);
+    this.resize(this.#width, this.#height);
+    return true;
+  }
+
+  #setShadows(hasShadows: boolean) {
+    this.#hasShadows = hasShadows;
+    this.#keyLight.castShadow = hasShadows;
   }
 
   setButton(mode: ButtonMode, word: string) {
@@ -925,9 +937,9 @@ export class Stage {
 
   #addLights() {
     const sky = new HemisphereLight(LOOK.white, LOOK.white, 0.5);
-    const key = new DirectionalLight(LOOK.white, 1.7);
+    const key = this.#keyLight;
     key.position.set(-4, 11, 9);
-    key.castShadow = !this.#isLite;
+    key.castShadow = this.#hasShadows;
     key.shadow.mapSize.set(1024, 1024);
     Object.assign(key.shadow.camera, {
       bottom: -6,
