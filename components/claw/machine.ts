@@ -1,7 +1,7 @@
 /** Joins the show, the picture and the sound, and drives them every frame. */
 import { buttonState } from "./button-state";
 import type { OpenPicture, Picture } from "./picture";
-import type { Pace, Room, SoundSet } from "./settings";
+import { INSIDES, type Pace, type Room, type SoundSet } from "./settings";
 import {
   type AskForWinner,
   type Beat,
@@ -341,7 +341,8 @@ export class Machine {
   #label() {
     const { state } = this.#show;
     const count = this.#settings.pool.length;
-    const { mode, word } = buttonState(state, count);
+    const inside = INSIDES[this.#room];
+    const { mode, word } = buttonState(state, count, inside);
     this.#stage?.setButton(mode, word);
     if (state === "running") {
       this.#stage?.setCounter("•••", "PICKING");
@@ -351,7 +352,7 @@ export class Machine {
         this.#show.refusal ? "NO PICK" : "NO ANSWER"
       );
     } else {
-      this.#stage?.setCounter(String(count), "IN THE BOX");
+      this.#stage?.setCounter(String(count), `IN THE ${inside.toUpperCase()}`);
     }
   }
 
@@ -365,8 +366,9 @@ export class Machine {
       this.#goPlain();
     }, LOAD_TIMEOUT_MS);
     try {
-      const { pictureOf } = await import("./stage");
-      const openPicture = pictureOf(this.#room);
+      const { openPicture } = await (this.#room === "pit"
+        ? import("./pit/stage")
+        : import("./stage"));
       this.#openPicture = openPicture;
       if (!this.#isClosed && this.#view.picture === "loading") {
         await this.#showPicture(openPicture);

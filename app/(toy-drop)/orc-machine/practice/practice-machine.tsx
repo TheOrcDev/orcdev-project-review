@@ -81,11 +81,8 @@ export function PracticeMachine() {
       />
 
       <section className={styles.panel}>
-        <h2>Still to decide</h2>
-        <p>
-          OrcDev has not decided these yet. The page starts with a suggestion:
-          cabinet, 12 seconds, punchy.
-        </p>
+        <h2>Other settings</h2>
+        <p>The real machine is the open pit, with 12 seconds and punchy.</p>
         <div className={styles.choices}>
           <Choice
             labels={{ cabinet: "Cabinet", pit: "Open pit" }}
@@ -115,7 +112,7 @@ export function PracticeMachine() {
         <h2>Try to break it</h2>
         <div className={styles.choices}>
           <Choice
-            legend="Projects in the box"
+            legend="Projects in the machine"
             onChoose={(value) => setChoice({ projects: value })}
             options={SIZES}
             value={projects}

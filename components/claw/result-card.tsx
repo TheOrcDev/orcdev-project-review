@@ -84,7 +84,11 @@ export function ResultCard({
       {note ? <p className={styles.note}>{note}</p> : null}
       <p className={styles.actions}>
         {links.length > 0 ? (
-          <button className={styles.copy} onClick={copyLink} type="button">
+          <button
+            className={`${styles.copy} ${styles.copyLink}`}
+            onClick={copyLink}
+            type="button"
+          >
             {copyLabel}
           </button>
         ) : null}
