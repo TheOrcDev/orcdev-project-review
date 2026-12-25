@@ -86,6 +86,8 @@ export type EpisodeResult =
       ok: true;
     }
   | {
+      /** Not live yet: the next archive uses this other number. Ask first. */
+      archivesAs?: number;
       fields?: Partial<Record<EpisodeField, string>>;
       message: string;
       ok: false;
