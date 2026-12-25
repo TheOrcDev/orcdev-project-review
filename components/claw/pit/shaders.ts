@@ -1,7 +1,14 @@
 /** The drawing code of the pit that three.js does not have. */
-import type { WebGLProgramParametersWithUniforms } from "three";
+import {
+  AgXToneMapping,
+  SRGBColorSpace,
+  type WebGLProgramParametersWithUniforms,
+} from "three";
 
 export type Shader = WebGLProgramParametersWithUniforms;
+
+/** The film curve of the rendered pictures. */
+export const FILM_CURVE = AgXToneMapping;
 
 /** Changes one line of a three.js shader. */
 export function patch(source: string, line: string, code: string) {
@@ -17,12 +24,22 @@ const grade = (color: string) => `
   ${color} = mix(vec3(dot(${color}, vec3(0.2126, 0.7152, 0.0722))), ${color}, 1.22);
   ${color} = clamp((${color} - 0.46) * 1.07 + 0.46, 0.0, 1.0);`;
 
-export function addGrade(shader: Shader) {
+/** For what glows by itself: without the film curve. */
+export function addGlowGrade(shader: Shader) {
+  // three.js leaves this step out of a picture that is blurred later. Then the
+  // claw would change its brightness in the moment the blur starts or ends.
+  shader.outputColorSpace = SRGBColorSpace;
   shader.fragmentShader = patch(
     shader.fragmentShader,
     "colorspace_fragment",
     `$&\n${grade("gl_FragColor.rgb")}`
   );
+}
+
+export function addGrade(shader: Shader) {
+  // Left out in the same way.
+  shader.toneMapping = FILM_CURVE;
+  addGlowGrade(shader);
 }
 
 export const FULL_SCREEN = /* glsl */ `
