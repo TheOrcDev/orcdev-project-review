@@ -423,6 +423,14 @@ export class Machine {
     for (const type of ["pointerup", "pointercancel"]) {
       window.addEventListener(type, () => this.buttonUp(), { signal });
     }
+    // A hidden tab pauses the show. It goes on where it was.
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        this.#lastFrame = performance.now();
+      },
+      { signal }
+    );
     root.addEventListener(
       "fullscreenchange",
       () =>
@@ -473,7 +481,6 @@ export class Machine {
       return;
     }
     this.#lastFrame = now;
-    // A hidden tab pauses the show instead of jumping ahead.
     // The show keeps to the clock down to 2 frames a second, so a slow computer
     // does not stretch a pick. The scene takes smaller steps.
     this.#show.update(Math.min(gap / 1000, 0.5));
