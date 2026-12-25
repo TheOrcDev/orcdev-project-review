@@ -12,7 +12,13 @@ import { RandomNumber } from "./random-number";
 import { usePicks } from "./use-picks";
 
 /** The claw with real picks, and a closed drawer with everything else. */
-export function OrcMachine({ firstPool }: { firstPool: readonly ClawToy[] }) {
+export function OrcMachine({
+  firstPool,
+  record,
+}: {
+  firstPool: readonly ClawToy[];
+  record: number;
+}) {
   const {
     claw,
     isBusy,
@@ -28,12 +34,18 @@ export function OrcMachine({ firstPool }: { firstPool: readonly ClawToy[] }) {
     shown,
     undo,
   } = usePicks(firstPool);
+  // The box itself can beat the record during a stream. Picks take projects out
+  // of it again, but a record never goes down. 0: it could not be read.
+  const [best, setBest] = useState(record);
+  if (best > 0 && pool.length > best) {
+    setBest(pool.length);
+  }
 
   return (
     <>
       <h1 className="sr-only">The Orc Machine</h1>
       {/* Never higher than the window, so the button is always in view. */}
-      <div className="mx-auto w-full sm:max-w-[max(36rem,calc((100dvh-9rem)*1.6))]">
+      <div className="mx-auto w-full sm:max-w-[max(36rem,calc((100dvh-12rem)*1.6))]">
         <ClawMachine
           {...CLAW_DEFAULTS}
           onDone={refreshPool}
@@ -46,6 +58,7 @@ export function OrcMachine({ firstPool }: { firstPool: readonly ClawToy[] }) {
               ? { isBusy, onClick: () => undo(shown, "put_back") }
               : undefined
           }
+          record={best}
           ref={claw}
         />
       </div>

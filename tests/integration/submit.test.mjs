@@ -414,6 +414,11 @@ describe("project submissions, duplicates, rate limits, and records", () => {
       await app.pool.query("ALTER TABLE records ENABLE TRIGGER test_no_write");
       const pageRes = await app.fetchPath("/orc-machine");
       assert.equal(pageRes.status, 200);
+      const shows = async (res, text) =>
+        (await res.text()).replaceAll("<!-- -->", "").includes(text);
+      assert.ok(await shows(pageRes, "Record 40<"));
+      const machine = await app.fetchPath("/orc-machine", { role: "admin" });
+      assert.ok(await shows(machine, "Record <b>40</b>"));
       await app.pool.query("ALTER TABLE records DISABLE TRIGGER test_no_write");
       assert.equal((await readRecords())[0].highest, 40);
     } finally {

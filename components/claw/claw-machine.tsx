@@ -50,12 +50,31 @@ export interface ClawMachineProps {
   pool: readonly ClawToy[];
   /** Adds "Put it back" to the card. Close the card once that is saved. */
   putBack?: PutBack;
+  /** Most projects ever sent in for one stream. Next to the banner. */
+  record?: number;
   ref?: Ref<ClawHandle>;
   /** Cabinet or open pit. Changing it builds the machine again. */
   room: Room;
   /** Length of a long pick. */
   seconds: number;
   sounds: SoundSet;
+}
+
+/** Above the picture, so it covers nothing and stays put during a pick. */
+function Strip({
+  banner,
+  record,
+}: Pick<ClawMachineProps, "banner" | "record">) {
+  return banner || record ? (
+    <div className={styles.banner}>
+      {banner ? <p>{banner}</p> : null}
+      {record ? (
+        <p className={styles.record}>
+          Record <b>{record}</b>
+        </p>
+      ) : null}
+    </div>
+  ) : null;
 }
 
 /**
@@ -71,6 +90,7 @@ export function ClawMachine({
   pace = "auto",
   pool,
   putBack,
+  record,
   ref,
   room,
   seconds,
@@ -202,7 +222,7 @@ export function ClawMachine({
       data-state={state}
       ref={rootRef}
     >
-      {banner ? <p className={styles.banner}>{banner}</p> : null}
+      <Strip banner={banner} record={record} />
       <div className={styles.picture} ref={pictureRef}>
         {room === "pit" && picture !== "3d" ? (
           <div
