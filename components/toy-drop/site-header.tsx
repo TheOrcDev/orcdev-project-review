@@ -12,7 +12,7 @@ export function SiteHeader() {
         href="/"
       >
         The Orc Machine
-        <span className="mt-1 block font-sans font-semibold text-sm leading-snug">
+        <span className="mt-1 block font-sans font-semibold text-sm leading-snug md:text-base">
           OrcDev Project Review
         </span>
       </Link>
