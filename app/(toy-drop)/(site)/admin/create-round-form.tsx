@@ -9,13 +9,25 @@ import { type CreateRoundState, createVotingRound } from "./actions";
 
 const INITIAL_CREATE_ROUND_STATE: CreateRoundState = {};
 
-export function CreateRoundForm() {
+export interface RoundSuggestion {
+  batch: string;
+  livestreamUrl: string;
+  title: string;
+}
+
+export function CreateRoundForm({
+  suggestion,
+}: {
+  /** The last episode, while it has no voting round yet. */
+  suggestion?: RoundSuggestion;
+}) {
   const [state, formAction, isPending] = useActionState(
     createVotingRound,
     INITIAL_CREATE_ROUND_STATE
   );
   // React empties the form after every submit, back to these default values.
-  const { fieldErrors, values } = state;
+  const { fieldErrors } = state;
+  const values = state.values ?? suggestion;
 
   return (
     <Card>
@@ -58,7 +70,7 @@ export function CreateRoundForm() {
           type="url"
         />
         <TextField
-          defaultValue={values?.durationDays ?? "7"}
+          defaultValue={state.values?.durationDays ?? "7"}
           error={fieldErrors?.durationDays}
           id="durationDays"
           label="Voting duration (days)"
