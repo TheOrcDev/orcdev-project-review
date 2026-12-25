@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useRef } from "react";
+import { Account } from "./account";
 import { Button } from "./button";
 import { footerLinks, outsideLinks } from "./nav";
 import { CurrentNavLinks, NavLinks } from "./nav-links";
@@ -64,6 +65,7 @@ export function MobileMenu() {
             </Suspense>
           </ul>
         </nav>
+        <Account className="mt-6" />
         <ul className="mt-6 flex flex-wrap gap-x-6 pb-6">
           {outsideLinks.map((link) => (
             <li key={link.href}>

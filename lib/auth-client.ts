@@ -2,9 +2,12 @@
 
 import { createAuthClient } from "better-auth/react";
 import { toReturnPath } from "@/lib/return-path";
+import { SIGN_IN_ADDRESS } from "@/lib/sign-in-address";
 
 export const authClient = createAuthClient({
-  baseURL: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+  baseURL: SIGN_IN_ADDRESS,
+  // Asked once per page load. Signing out reaches the other tabs by itself.
+  sessionOptions: { refetchOnWindowFocus: false },
 });
 
 export const { signOut, useSession } = authClient;

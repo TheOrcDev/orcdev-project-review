@@ -23,7 +23,9 @@ export function GitHubSignInButton(props: ButtonProps) {
 }
 
 export function GitHubSignIn() {
-  const callbackURL = useSearchParams().get("callbackURL") ?? undefined;
+  const query = useSearchParams();
+  const callbackURL = query.get("callbackURL") ?? undefined;
+  const signedOut = query.has("signedOut");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -32,6 +34,8 @@ export function GitHubSignIn() {
     setFailed(false);
     try {
       const { error } = await signIn.social({
+        // GitHub would take the same account again without asking.
+        additionalParams: signedOut ? { prompt: "select_account" } : undefined,
         callbackURL,
         provider: "github",
       });
@@ -44,6 +48,11 @@ export function GitHubSignIn() {
 
   return (
     <>
+      {signedOut ? (
+        <Notice role="status" title="You are signed out." tone="success">
+          <p>GitHub asks which account to use when you sign in again.</p>
+        </Notice>
+      ) : null}
       <GitHubSignInButton busy={busy} onClick={handleSignIn} />
       {failed ? (
         <Notice tone="error">
