@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/toy-drop/skeleton";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { livestreams } from "@/config/livestreams";
 import { getEpisodes, getReviewedProjects } from "@/server/episode-queries";
+import { getPublicRounds } from "@/server/round-queries";
 import { EpisodeList } from "./episode-list";
 import { EpisodeSearch } from "./episode-search";
 import { groupByEpisode } from "./episodes";
@@ -135,12 +136,13 @@ async function loadEpisodes() {
   // Never during the build, so a cut-off query there is not caught as a failure.
   await connection();
   try {
-    const [projects, streams] = await Promise.all([
+    const [projects, streams, rounds] = await Promise.all([
       getReviewedProjects(),
-      // Without stream details the boxes only miss their watch link.
+      // Without these two the boxes only miss their links.
       getEpisodes().catch(() => []),
+      getPublicRounds().catch(() => []),
     ]);
-    return groupByEpisode(projects, streams);
+    return groupByEpisode(projects, streams, rounds, Date.now());
   } catch (error) {
     console.error(error);
     return null;
