@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -6,11 +5,20 @@ import { Button } from "@/components/toy-drop/button";
 import { Page, PageHeader } from "@/components/toy-drop/page";
 import { Skeleton } from "@/components/toy-drop/skeleton";
 import { TextLink } from "@/components/toy-drop/text-link";
+import { pageMetadata } from "@/config/site-metadata";
 import { isAdmin } from "@/lib/admin";
 import { getPool } from "@/server/picks";
 import { OrcMachine } from "./lazy-machine";
 
-export const metadata: Metadata = { title: "The Orc Machine" };
+export const metadata = pageMetadata({
+  description:
+    "The claw machine that picks open source projects at random for OrcDev's live reviews.",
+  picture: {
+    alt: "The red claw hanging still above a heap of plain toy orcs",
+    name: "orc-machine",
+  },
+  title: "The Orc Machine",
+});
 
 /** True during a stream too: visitors never see the machine itself here. */
 function Sleeping() {
