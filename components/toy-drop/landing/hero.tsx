@@ -8,7 +8,6 @@ import { prefetchFor } from "../old-pages";
 import { TextLink } from "../text-link";
 import { ClawWindow } from "./claw-window";
 import { countWord } from "./count-word";
-import { LiveRefresh } from "./live-refresh";
 import { NextStream } from "./next-stream";
 
 const CHANNEL_URL = "https://youtube.com/@orcdev";
@@ -100,7 +99,7 @@ function Before({
           {next?.youtubeUrl ? (
             <TextLink href={next.youtubeUrl}>Remind me on YouTube</TextLink>
           ) : (
-            <TextLink href={CHANNEL_URL}>Follow on YouTube</TextLink>
+            <TextLink href={CHANNEL_URL}>Subscribe on YouTube</TextLink>
           )}
         </>
       }
@@ -144,23 +143,18 @@ function Live({
           ))}
         </>
       }
-      badge={
-        <Badge tone="live">
-          <span aria-hidden className="size-2.5 rounded-full bg-white" />
-          Live now, episode {episode.number}
-        </Badge>
-      }
+      badge={<Badge tone="live">Live now, episode {episode.number}</Badge>}
       finePrint={CONTENTS}
       title="The claw is awake."
     >
       {latestPick ? (
         <>
-          Latest pick: <b>{latestPick}</b>. {countWord(pickCount)}{" "}
-          {pickCount === 1 ? "pick" : "picks"} so far.
+          Latest pick: <b>{latestPick}</b>.{" "}
         </>
-      ) : (
-        "OrcDev is live and the first pick is on its way."
-      )}
+      ) : null}
+      {pickCount > 0
+        ? `${countWord(pickCount)} ${pickCount === 1 ? "pick" : "picks"} so far.`
+        : "OrcDev is live and the first pick is on its way."}
     </Pitch>
   );
 }
@@ -223,14 +217,11 @@ export function Hero(props: HeroProps) {
         <Before next={state.next} nextIsSoon={props.nextIsSoon} />
       ) : null}
       {state.phase === "live" ? (
-        <>
-          <LiveRefresh />
-          <Live
-            episode={state.episode}
-            latestPick={props.latestPick}
-            pickCount={props.pickCount}
-          />
-        </>
+        <Live
+          episode={state.episode}
+          latestPick={props.latestPick}
+          pickCount={props.pickCount}
+        />
       ) : null}
       {state.phase === "after" ? (
         <After

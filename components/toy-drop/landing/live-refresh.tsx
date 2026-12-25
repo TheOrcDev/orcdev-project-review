@@ -2,21 +2,31 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { readStreamSignal } from "../stream-signal";
 
-const REFRESH_MS = 10_000;
+const CHECK_EVERY_MS = 10_000;
 
 /** During a stream, keeps an open page up to date while someone looks at it. */
-export function LiveRefresh() {
+export function LiveRefresh({ shown }: { shown: string }) {
   const router = useRouter();
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") {
+    let isGone = false;
+    const timer = setInterval(async () => {
+      if (document.visibilityState !== "visible") {
+        return;
+      }
+      const signal = await readStreamSignal();
+      if (signal && signal.page !== shown && !isGone) {
         router.refresh();
       }
-    }, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [router]);
+    }, CHECK_EVERY_MS);
+
+    return () => {
+      isGone = true;
+      clearInterval(timer);
+    };
+  }, [router, shown]);
 
   return null;
 }

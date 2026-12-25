@@ -5,12 +5,21 @@ import { Button } from "@/components/toy-drop/button";
 import { Card } from "@/components/toy-drop/card";
 import { Notice } from "@/components/toy-drop/notice";
 import { OrcPicture } from "@/components/toy-drop/orc-picture";
+import {
+  sectionHeadingClass,
+  subheadingClass,
+} from "@/components/toy-drop/page";
 import { toneClass } from "@/components/toy-drop/tones";
 import { db } from "@/db/drizzle";
 import { type SelectVotingRound, votingRounds } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { cardTone } from "./card-tone";
 import { getRoundStatus, RoundBadge } from "./round-status";
+
+/** Most titles already say "Episode 26". A date with a 26 in it does not count. */
+function namesEpisode({ batch, title }: SelectVotingRound): boolean {
+  return new RegExp(`episode\\s*#?${batch}\\b`, "i").test(title);
+}
 
 /** The round people can vote in now gets the big box. */
 function OpenRound({ round }: { round: SelectVotingRound }) {
@@ -22,11 +31,9 @@ function OpenRound({ round }: { round: SelectVotingRound }) {
       <div className="flex min-w-0 flex-col items-start gap-4">
         <div className="flex flex-wrap items-center gap-3 font-semibold">
           <RoundBadge status="open" />
-          <span>Episode {round.batch}</span>
+          {namesEpisode(round) ? null : <span>Episode {round.batch}</span>}
         </div>
-        <h2 className="text-[clamp(2rem,4.3vw,3.5rem)] leading-none [overflow-wrap:anywhere]">
-          {round.title}
-        </h2>
+        <h2 className={sectionHeadingClass}>{round.title}</h2>
         <Button asChild className="mt-2" size="lg">
           <Link
             aria-label={`Vote now: ${round.title}`}
@@ -82,7 +89,7 @@ export async function VotingRounds() {
   if (rounds.length === 0) {
     return (
       <Notice className="max-w-2xl" title="No voting rounds yet.">
-        Check back after the next livestream!
+        Check back after the next stream!
       </Notice>
     );
   }
@@ -98,7 +105,7 @@ export async function VotingRounds() {
 
       {others.length > 0 ? (
         <section className="flex flex-col gap-5">
-          <h2 className="text-3xl">
+          <h2 className={subheadingClass}>
             {open.length > 0 ? "Other rounds" : "All rounds"}
           </h2>
           <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">

@@ -8,25 +8,46 @@ import { Button } from "@/components/toy-drop/button";
 import { Notice } from "@/components/toy-drop/notice";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { ArchiveStream } from "./archive-stream";
+import type { HordeControls } from "./horde-controls";
+import { HordeWord } from "./horde-word";
 import { RandomNumber } from "./random-number";
 import { usePicks } from "./use-picks";
 
 /** The claw with real picks, and a closed drawer with everything else. */
-export function OrcMachine({ firstPool }: { firstPool: readonly ClawToy[] }) {
+export function OrcMachine({
+  firstHorde,
+  firstPool,
+}: {
+  firstHorde: HordeControls | null;
+  firstPool: readonly ClawToy[];
+}) {
   const {
     claw,
+    horde,
     isBusy,
+    isPicking,
     keep,
+    nextKind,
     notice,
     onArchived,
     onReveal,
     onStart,
     pool,
+    refreshHorde,
     refreshPool,
+    setNextKind,
     showOpenPick,
     shown,
     undo,
-  } = usePicks(firstPool);
+  } = usePicks(firstPool, firstHorde);
+  // Not while the claw moves: the drawer must not know more than the stream.
+  const isHordeDone = Boolean(horde?.isDrawn) && !isPicking;
+  let hordeLabel = "Make the next pick the Horde pick";
+  if (isHordeDone) {
+    hordeLabel = "Horde pick done";
+  } else if (nextKind === "horde") {
+    hordeLabel = "Make it a normal pick";
+  }
 
   return (
     <>
@@ -47,6 +68,12 @@ export function OrcMachine({ firstPool }: { firstPool: readonly ClawToy[] }) {
           ref={claw}
         />
       </div>
+
+      {nextKind === "horde" ? (
+        <Notice role="status" title="The next pick is the Horde pick.">
+          <p>Only projects of makers who joined in can come up.</p>
+        </Notice>
+      ) : null}
 
       {notice ? (
         <Notice role="alert">
@@ -81,10 +108,10 @@ export function OrcMachine({ firstPool }: { firstPool: readonly ClawToy[] }) {
       ) : null}
 
       <details className="rounded-[1.25rem] bg-white p-5 shadow-toy sm:px-8">
-        <summary className="font-display text-xl">Drawer</summary>
+        <summary className="font-display text-2xl">Machine tools</summary>
         <div className="mt-6 grid gap-8 md:grid-cols-3">
           <section className="flex flex-col items-start gap-3">
-            <h2 className="text-xl">Last pick</h2>
+            <h2 className="text-2xl">Last pick</h2>
             {shown ? (
               <>
                 <p className="[overflow-wrap:anywhere]">
@@ -102,6 +129,32 @@ export function OrcMachine({ firstPool }: { firstPool: readonly ClawToy[] }) {
               <p>Nothing to undo.</p>
             )}
           </section>
+          <section className="flex flex-col items-start gap-3">
+            <h2 className="text-2xl">Horde pick</h2>
+            <p>
+              One pick per stream, only from makers who joined in. It also
+              closes the word.
+            </p>
+            <Button
+              aria-pressed={nextKind === "horde"}
+              busy={isBusy}
+              disabled={isHordeDone}
+              onClick={() =>
+                setNextKind(nextKind === "horde" ? "main" : "horde")
+              }
+              size="sm"
+              variant="secondary"
+            >
+              {hordeLabel}
+            </Button>
+          </section>
+          {horde ? (
+            <HordeWord
+              {...horde}
+              isPicking={isPicking}
+              onChange={refreshHorde}
+            />
+          ) : null}
           <ArchiveStream
             isBusy={isBusy}
             onArchived={onArchived}

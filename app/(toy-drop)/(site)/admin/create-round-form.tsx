@@ -32,7 +32,7 @@ export function CreateRoundForm() {
           defaultValue={values?.batch ?? ""}
           error={fieldErrors?.batch}
           id="batch"
-          label="Batch number (episode)"
+          label="Episode number (batch)"
           min={1}
           name="batch"
           placeholder="18"
@@ -45,14 +45,14 @@ export function CreateRoundForm() {
           id="title"
           label="Title"
           name="title"
-          placeholder="Episode 18, March 3, 2026"
+          placeholder="Episode 18, 3 March 2026"
           required
         />
         <TextField
           defaultValue={values?.livestreamUrl ?? ""}
           error={fieldErrors?.livestreamUrl}
           id="livestreamUrl"
-          label="Livestream URL (optional)"
+          label="Stream link (optional)"
           name="livestreamUrl"
           placeholder="https://youtube.com/live/..."
           type="url"
