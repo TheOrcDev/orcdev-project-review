@@ -13,14 +13,10 @@ export const metadata: Metadata = pageMetadata({
 });
 
 /**
- * NOT READY TO GO LIVE. Three things are open:
- * 1. The name of who runs this.
- * 2. A contact address.
- * 3. A local legal check of these rules and of the draw: prize-draw law,
- *    countries and ages, how long entries are kept, and what Twitch and X ask.
+ * NOT READY TO GO LIVE. One thing is open: a local legal check of these rules
+ * and of the draw. Prize-draw law, countries and ages, how long entries are
+ * kept, and what Twitch and X ask.
  */
-const RUN_BY = "[name]";
-const CONTACT = "[contact address]";
 
 const headingClass = "text-[1.75rem] leading-tight";
 const listClass = "flex list-disc flex-col gap-2 pl-6";
@@ -95,8 +91,9 @@ export default function RulesPage() {
       <section className="flex flex-col gap-3">
         <h2 className={headingClass}>Who runs this</h2>
         <p>
-          The Orc Machine is run by {RUN_BY}. Questions, or want your entry
-          removed? Contact: {CONTACT}.
+          The Orc Machine is run by OrcDev. Questions, or want your entry
+          removed? Write to OrcDev on{" "}
+          <TextLink href="https://join.thehorde.dev/">our Discord</TextLink>.
         </p>
       </section>
 
