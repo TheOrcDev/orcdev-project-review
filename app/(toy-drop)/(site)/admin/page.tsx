@@ -7,7 +7,7 @@ import { AdminContent } from "./admin-content";
 
 export const metadata: Metadata = {
   ...pageMetadata({
-    description: "Voting rounds for OrcDev Project Review. Only for admins.",
+    description: "Stream controls for OrcDev Project Review. Only for admins.",
     picture: { alt: "A red claw above an empty box", name: "admin" },
     title: "Admin",
   }),
