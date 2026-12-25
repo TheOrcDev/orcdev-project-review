@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { Button, type ButtonProps } from "@/components/toy-drop/button";
 import { Notice } from "@/components/toy-drop/notice";
+import { SignedOutNotice } from "@/components/toy-drop/signed-out-notice";
 import { signIn } from "@/lib/auth-client";
 import { signInPageElsewhere } from "@/lib/other-address";
 
@@ -61,11 +62,7 @@ export function GitHubSignIn() {
 
   return (
     <>
-      {signedOut ? (
-        <Notice role="status" title="You are signed out." tone="success">
-          <p>GitHub asks which account to use when you sign in again.</p>
-        </Notice>
-      ) : null}
+      {signedOut ? <SignedOutNotice /> : null}
       <GitHubSignInButton busy={busy} onClick={handleSignIn} />
       {elsewhere ? (
         <p>
