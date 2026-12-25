@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { Button } from "@/components/toy-drop/button";
 import { Card } from "@/components/toy-drop/card";
 import { TextField } from "@/components/toy-drop/field";
@@ -28,10 +28,25 @@ export function CreateRoundForm({
   // React empties the form after every submit, back to these default values.
   const { fieldErrors } = state;
   const values = state.values ?? suggestion;
+  const form = useRef<HTMLFormElement>(null);
+
+  // Every failed try brings a new state, also with the same mistakes.
+  useEffect(() => {
+    if (state.fieldErrors) {
+      form.current
+        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.focus();
+    }
+  }, [state]);
 
   return (
     <Card>
-      <form action={formAction} className="flex flex-col gap-6" noValidate>
+      <form
+        action={formAction}
+        className="flex flex-col gap-6"
+        noValidate
+        ref={form}
+      >
         <h2 className="text-2xl">Create a voting round</h2>
 
         {state.error ? <Notice tone="error">{state.error}</Notice> : null}
