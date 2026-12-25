@@ -4,7 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button, type ButtonProps } from "@/components/toy-drop/button";
 import { Notice } from "@/components/toy-drop/notice";
-import { signIn, useSession } from "@/lib/auth-client";
+import { SignedOutNotice } from "@/components/toy-drop/signed-out-notice";
+import { signIn } from "@/lib/auth-client";
 
 export function GitHubSignInButton(props: ButtonProps) {
   return (
@@ -56,14 +57,5 @@ export function GitHubSignIn() {
         </Notice>
       ) : null}
     </>
-  );
-}
-
-/** The address keeps saying so after signing in again, so ask who is here. */
-function SignedOutNotice() {
-  return useSession().data ? null : (
-    <Notice role="status" title="You are signed out." tone="success">
-      <p>GitHub asks which account to use when you sign in again.</p>
-    </Notice>
   );
 }
