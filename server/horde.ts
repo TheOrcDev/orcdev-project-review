@@ -8,7 +8,6 @@ import { db } from "@/db/drizzle";
 import { hordeEntries, hordeWords, projects } from "@/db/schema";
 import { isAdmin } from "@/lib/admin";
 import { auth } from "@/lib/auth";
-import { isMissingTable } from "@/lib/db-errors";
 import { checkGitHubAccount } from "@/lib/github-account";
 import {
   cleanWord,
@@ -21,6 +20,7 @@ import {
 } from "@/lib/horde-rules";
 import { parseRepoUrl } from "@/lib/project-rules";
 import { createRecentLimit } from "@/lib/recent-limit";
+import { isMissingTable } from "@/server/pick-queries";
 import { isRepo } from "@/server/project-queries";
 
 const MAX_WRONG_WORDS = 5;

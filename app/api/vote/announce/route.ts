@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/drizzle";
 import { votes, votingRounds } from "@/db/schema";
-import { isAdmin } from "@/lib/admin";
+import { canAnnounceWinner } from "@/lib/admin";
 import { auth } from "@/lib/auth";
 
 const announceBody = z.object({
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
 
-  if (!(await isAdmin())) {
+  if (!(await canAnnounceWinner(session.user.id))) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 

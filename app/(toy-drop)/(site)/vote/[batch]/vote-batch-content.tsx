@@ -11,7 +11,7 @@ import {
   votes,
   votingRounds,
 } from "@/db/schema";
-import { isAdmin } from "@/lib/admin";
+import { canAnnounceWinner } from "@/lib/admin";
 import { auth } from "@/lib/auth";
 import { parseEpisodeNumber } from "@/lib/episode-rules";
 import { getEpisodes } from "@/server/episode-queries";
@@ -124,6 +124,7 @@ export async function VoteBatchContent({ batch: batchStr }: { batch: string }) {
 
   // Check if current user already voted in this round
   let existingVoteProjectId: string | null = null;
+  let isAdmin = false;
   const session = await auth.api.getSession({ headers: await headers() });
   if (session?.user) {
     const [existingVote] = await db
@@ -136,6 +137,7 @@ export async function VoteBatchContent({ batch: batchStr }: { batch: string }) {
     if (existingVote) {
       existingVoteProjectId = existingVote.projectId;
     }
+    isAdmin = await canAnnounceWinner(session.user.id);
   }
 
   return (
@@ -151,7 +153,7 @@ export async function VoteBatchContent({ batch: batchStr }: { batch: string }) {
 
       <VoteProjects
         existingVoteProjectId={existingVoteProjectId}
-        isAdmin={await isAdmin()}
+        isAdmin={isAdmin}
         projects={projects}
         roundId={round.id}
         status={getRoundStatus(round)}

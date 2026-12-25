@@ -15,7 +15,7 @@ import {
   reviewedProjects,
 } from "@/db/schema";
 import { getAdmin, isAdmin } from "@/lib/admin";
-import { isMissingTable } from "@/lib/db-errors";
+import { isMissingTable } from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
 const RULES_VERSION = { horde: "horde-v1", main: "equal-v1" };
