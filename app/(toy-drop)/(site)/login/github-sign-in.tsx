@@ -1,10 +1,11 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Button, type ButtonProps } from "@/components/toy-drop/button";
 import { Notice } from "@/components/toy-drop/notice";
 import { signIn } from "@/lib/auth-client";
+import { signInPageElsewhere } from "@/lib/other-address";
 
 export function GitHubSignInButton(props: ButtonProps) {
   return (
@@ -22,16 +23,32 @@ export function GitHubSignInButton(props: ButtonProps) {
   );
 }
 
+const noChanges = () => () => undefined;
+
 export function GitHubSignIn() {
-  const callbackURL = useSearchParams().get("callbackURL") ?? undefined;
+  const query = useSearchParams();
+  const callbackURL = query.get("callbackURL") ?? undefined;
+  const signedOut = query.has("signedOut");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  const elsewhere = useSyncExternalStore(
+    noChanges,
+    () => signInPageElsewhere(callbackURL),
+    () => null
+  );
+
   async function handleSignIn() {
+    if (elsewhere) {
+      location.assign(elsewhere);
+      return;
+    }
     setBusy(true);
     setFailed(false);
     try {
       const { error } = await signIn.social({
+        // GitHub would take the same account again without asking.
+        additionalParams: signedOut ? { prompt: "select_account" } : undefined,
         callbackURL,
         provider: "github",
       });
@@ -44,7 +61,18 @@ export function GitHubSignIn() {
 
   return (
     <>
+      {signedOut ? (
+        <Notice role="status" title="You are signed out." tone="success">
+          <p>GitHub asks which account to use when you sign in again.</p>
+        </Notice>
+      ) : null}
       <GitHubSignInButton busy={busy} onClick={handleSignIn} />
+      {elsewhere ? (
+        <p>
+          Sign-in opens on {new URL(elsewhere).host}, and you stay there
+          afterwards.
+        </p>
+      ) : null}
       {failed ? (
         <Notice tone="error">
           GitHub sign-in did not start. Check your connection and try again.
