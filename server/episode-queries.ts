@@ -4,7 +4,7 @@ import { unstable_cache } from "next/cache";
 import { connection } from "next/server";
 import { db } from "@/db/drizzle";
 import { episodes, reviewedProjects } from "@/db/schema";
-import { hasErrorCode, MISSING_TABLE } from "@/lib/db-errors";
+import { isMissingTable } from "@/lib/db-errors";
 import type { EpisodeStatus } from "@/lib/episode-rules";
 
 export const EPISODES_TAG = "episodes";
@@ -45,7 +45,7 @@ export const getEpisodes = unstable_cache(
       }));
     } catch (error) {
       // Public pages must keep working until the table is created.
-      if (hasErrorCode(error, MISSING_TABLE)) {
+      if (isMissingTable(error)) {
         return [];
       }
       throw error;

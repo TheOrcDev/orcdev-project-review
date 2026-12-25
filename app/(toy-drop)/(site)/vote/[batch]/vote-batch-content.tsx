@@ -6,19 +6,18 @@ import { Page, PageHeader } from "@/components/toy-drop/page";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { db } from "@/db/drizzle";
 import {
-  accounts,
   reviewedProjects,
   type SelectVotingRound,
   votes,
   votingRounds,
 } from "@/db/schema";
+import { isAdmin } from "@/lib/admin";
 import { auth } from "@/lib/auth";
+import { parseEpisodeNumber } from "@/lib/episode-rules";
 import { getEpisodes } from "@/server/episode-queries";
 import { streamLinks } from "../../episodes/recordings";
 import { getRoundStatus, RoundBadge } from "../round-status";
 import { type VoteProject, VoteProjects } from "./vote-projects";
-
-const ADMIN_GITHUB_ID = "7549148"; // TheOrcDev
 
 async function getVoteCounts(roundId: string): Promise<Map<string, number>> {
   const rows = await db
@@ -110,8 +109,8 @@ async function getStreamLink({
 
 export async function VoteBatchContent({ batch: batchStr }: { batch: string }) {
   await connection();
-  const batch = Number.parseInt(batchStr, 10);
-  if (Number.isNaN(batch)) {
+  const batch = parseEpisodeNumber(batchStr);
+  if (batch === null) {
     notFound();
   }
 
@@ -123,9 +122,8 @@ export async function VoteBatchContent({ batch: batchStr }: { batch: string }) {
   const { projects, round } = data;
   const stream = await getStreamLink(round);
 
-  // Check if current user already voted in this round + admin check
+  // Check if current user already voted in this round
   let existingVoteProjectId: string | null = null;
-  let isAdmin = false;
   const session = await auth.api.getSession({ headers: await headers() });
   if (session?.user) {
     const [existingVote] = await db
@@ -138,19 +136,6 @@ export async function VoteBatchContent({ batch: batchStr }: { batch: string }) {
     if (existingVote) {
       existingVoteProjectId = existingVote.projectId;
     }
-
-    // Check if admin
-    const [account] = await db
-      .select()
-      .from(accounts)
-      .where(
-        and(
-          eq(accounts.userId, session.user.id),
-          eq(accounts.providerId, "github")
-        )
-      )
-      .limit(1);
-    isAdmin = account?.accountId === ADMIN_GITHUB_ID;
   }
 
   return (
@@ -166,7 +151,7 @@ export async function VoteBatchContent({ batch: batchStr }: { batch: string }) {
 
       <VoteProjects
         existingVoteProjectId={existingVoteProjectId}
-        isAdmin={isAdmin}
+        isAdmin={await isAdmin()}
         projects={projects}
         roundId={round.id}
         status={getRoundStatus(round)}

@@ -14,7 +14,10 @@ import { CreateRoundForm, type RoundSuggestion } from "./create-round-form";
 import { StreamControls } from "./stream-controls";
 
 const formatDate = (date: Date) =>
-  date.toLocaleDateString("en-GB", { dateStyle: "medium" });
+  date.toLocaleDateString("en-GB", {
+    dateStyle: "medium",
+    timeZone: "Europe/Berlin",
+  });
 
 /** Fills in the form after a stream, when its episode has no round yet. */
 async function suggestRound(

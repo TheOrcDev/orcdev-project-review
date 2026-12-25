@@ -5,7 +5,7 @@ import { db } from "@/db/drizzle";
 import { hordeEntries, hordeWords, picks, projects } from "@/db/schema";
 import { isAdmin } from "@/lib/admin";
 import { auth } from "@/lib/auth";
-import { isMissingTable } from "@/server/pick-queries";
+import { isMissingTable } from "@/lib/db-errors";
 
 // Nothing here reads the secret word itself.
 

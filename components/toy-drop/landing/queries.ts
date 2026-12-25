@@ -8,7 +8,7 @@ import {
   reviewedProjects,
   votingRounds,
 } from "@/db/schema";
-import { hasErrorCode, MISSING_TABLE } from "@/lib/db-errors";
+import { isMissingTable } from "@/lib/db-errors";
 import {
   EPISODES_TAG,
   type Episode,
@@ -73,7 +73,7 @@ async function readEpisodes(): Promise<Episode[]> {
     }));
   } catch (error) {
     // The page must keep working until the table is created.
-    if (hasErrorCode(error, MISSING_TABLE)) {
+    if (isMissingTable(error)) {
       return [];
     }
     throw error;

@@ -8,6 +8,7 @@ import { Notice } from "@/components/toy-drop/notice";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { toast } from "@/components/toy-drop/toaster";
 import { cn } from "@/lib/utils";
+import { shortAddress } from "../../episodes/episodes";
 import { cardTone } from "../card-tone";
 import type { RoundStatus } from "../round-status";
 import { AnnounceWinner } from "./announce-winner";
@@ -138,7 +139,7 @@ export function VoteProjects({
                     aria-label={`View ${project.name} on GitHub`}
                     href={normalizeGithubUrl(project.githubRepoUrl)}
                   >
-                    {project.githubRepoUrl.replace("https://github.com/", "")}
+                    {shortAddress(project.githubRepoUrl)}
                   </TextLink>
                 </p>
                 <div className="mt-auto flex flex-wrap items-center gap-4 pt-5 empty:hidden">

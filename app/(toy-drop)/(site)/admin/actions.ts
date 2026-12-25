@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db/drizzle";
 import { votingRounds } from "@/db/schema";
 import { isAdmin } from "@/lib/admin";
+import { parseEpisodeNumber, streamLink } from "@/lib/episode-rules";
 
 const MIN_BATCH = 1;
 const MIN_DURATION_DAYS = 1;
 const DEFAULT_DURATION_DAYS = 7;
-const URL_PROTOCOL_REGEX = /^https?:\/\//i;
 
 export type CreateRoundField =
   "batch" | "durationDays" | "livestreamUrl" | "title";
@@ -37,24 +37,6 @@ function parsePositiveInt(value: string): number | null {
   return parsed;
 }
 
-function parseLivestreamUrl(value: string): string | null {
-  if (!value) {
-    return null;
-  }
-
-  try {
-    const url = new URL(
-      URL_PROTOCOL_REGEX.test(value) ? value : `https://${value}`
-    );
-    if (url.protocol !== "http:" && url.protocol !== "https:") {
-      return null;
-    }
-    return url.toString();
-  } catch {
-    return null;
-  }
-}
-
 export async function createVotingRound(
   _previousState: CreateRoundState,
   formData: FormData
@@ -76,20 +58,18 @@ export async function createVotingRound(
 
   const fieldErrors: NonNullable<CreateRoundState["fieldErrors"]> = {};
 
-  const batch = parsePositiveInt(batchRaw);
+  const batch = parseEpisodeNumber(batchRaw);
   if (batch === null) {
-    fieldErrors.batch = "Enter a valid batch number.";
+    fieldErrors.batch = "Enter an episode number.";
   }
 
   if (!title) {
     fieldErrors.title = "Title is required.";
   }
 
-  const livestreamUrl = livestreamUrlRaw
-    ? parseLivestreamUrl(livestreamUrlRaw)
-    : null;
-  if (livestreamUrlRaw && livestreamUrl === null) {
-    fieldErrors.livestreamUrl = "Enter a valid livestream URL.";
+  const link = streamLink.safeParse(livestreamUrlRaw);
+  if (!link.success) {
+    fieldErrors.livestreamUrl = link.error.issues[0].message;
   }
 
   const durationDays =
@@ -116,7 +96,7 @@ export async function createVotingRound(
     await db.insert(votingRounds).values({
       batch: batch ?? MIN_BATCH,
       closesAt,
-      livestreamUrl,
+      livestreamUrl: link.data ?? null,
       opensAt: now,
       title,
     });
