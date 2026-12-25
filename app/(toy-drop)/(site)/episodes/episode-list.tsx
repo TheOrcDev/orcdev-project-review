@@ -9,6 +9,7 @@ import { Notice } from "@/components/toy-drop/notice";
 import { EpisodeCard } from "./episode-card";
 import { searchParser } from "./episode-search";
 import { countOf, type Episode, searchEpisodes } from "./episodes";
+import { withReplay } from "./replays";
 
 const INITIAL_VISIBLE_EPISODES = 6;
 const EPISODE_HASH_RE = /^#episode-\d+$/;
@@ -74,7 +75,7 @@ export function EpisodeList({ episodes }: { episodes: Episode[] }) {
             <EpisodeCard
               key={episode.number}
               searching={searching}
-              {...episode}
+              {...withReplay(episode)}
             />
           ))}
         </div>
