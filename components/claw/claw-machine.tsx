@@ -21,8 +21,8 @@ export interface ClawHandle {
   /** Closes the card or takes back RETRY, for example after an undo. */
   close: () => void;
   /**
-   * Shows a card at once, for a winner that was picked earlier. `onReveal` is
-   * not called.
+   * Shows a card at once, for a winner that was picked earlier, or as soon as
+   * the picture is there. Then `onPresent` is called, and not `onReveal`.
    */
   present: (winner: ClawWinner) => void;
 }
@@ -32,6 +32,8 @@ export interface ClawMachineProps {
   banner?: string;
   /** The card was closed, or the next pick was started from it. */
   onDone?: (winner: ClawWinner) => void;
+  /** The card of a winner given to `present` is on screen. */
+  onPresent?: (winner: ClawWinner) => void;
   /** The name is on screen. Take the winner out of `pool` now, not earlier. */
   onReveal?: (winner: ClawWinner) => void;
   /**
@@ -62,6 +64,7 @@ export interface ClawMachineProps {
 export function ClawMachine({
   banner,
   onDone,
+  onPresent,
   onReveal,
   onStart,
   pace = "auto",
@@ -89,6 +92,7 @@ export function ClawMachine({
   );
 
   const start = useEffectEvent(onStart);
+  const present = useEffectEvent((picked: ClawWinner) => onPresent?.(picked));
   const reveal = useEffectEvent((picked: ClawWinner) => onReveal?.(picked));
   const done = useEffectEvent((picked: ClawWinner) => onDone?.(picked));
   const settings = useEffectEvent(
@@ -105,6 +109,7 @@ export function ClawMachine({
     const machine = new Machine({ button, picture, root }, room, settings(), {
       onChange: setView,
       onDone: (picked) => done(picked),
+      onPresent: (picked) => present(picked),
       onReveal: (picked) => reveal(picked),
       onStart: (signal) => start(signal),
     });
