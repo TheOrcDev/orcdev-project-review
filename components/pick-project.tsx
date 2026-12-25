@@ -173,6 +173,12 @@ export function PickProject({
 
     try {
       const result = await startPick(requestId.current, card?.pick.id ?? null);
+      if (result.status === "error" || result.status === "unauthorized") {
+        // No answer about the pick yet. A new request could draw a second one.
+        setIsRetry(true);
+        setNotice(toNotice(result));
+        return;
+      }
       requestId.current = null;
       setIsRetry(false);
       setNotice(null);

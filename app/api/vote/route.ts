@@ -1,9 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { db } from "@/db/drizzle";
 import { reviewedProjects, votes, votingRounds } from "@/db/schema";
 import { auth } from "@/lib/auth";
+import { hasErrorCode, UNIQUE_VIOLATION } from "@/lib/db-errors";
 import { checkGitHubAccount } from "@/lib/github-account";
 
 export async function POST(request: Request) {
@@ -14,18 +16,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
-    const body = await request.json();
-    const { roundId, projectId } = body as {
-      roundId: string;
-      projectId: string;
-    };
-
-    if (!(roundId && projectId)) {
+    const body = z
+      .object({ projectId: z.uuid(), roundId: z.uuid() })
+      .safeParse(await request.json().catch(() => null));
+    if (!body.success) {
       return NextResponse.json(
         { error: "roundId and projectId are required" },
         { status: 400 }
       );
     }
+    const { projectId, roundId } = body.data;
 
     // 2. Check round is open
     const [round] = await db
@@ -106,6 +106,13 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, votedFor: project.name });
   } catch (error) {
+    // Two votes at the same moment: the database keeps the first one.
+    if (hasErrorCode(error, UNIQUE_VIOLATION)) {
+      return NextResponse.json(
+        { error: "You already voted in this round" },
+        { status: 409 }
+      );
+    }
     console.error("Vote error:", error);
     return NextResponse.json(
       { error: "Something went wrong" },
