@@ -93,6 +93,7 @@
   @media (forced-colors: none) {
     ::selection {
       color: var(--selected-text);
+      text-shadow: none;
       background-color: var(--selected-box);
     }
 
@@ -119,7 +120,7 @@
 
     /* Pictures stay clean. Safari also fills the empty space of boxes around
        text and pictures, for example next to the badge above a title. */
-    :where(img, svg, :has(h1, img))::selection {
+    :where(img, svg, canvas, :has(h1, img, canvas))::selection {
       background-color: transparent;
     }
   }
