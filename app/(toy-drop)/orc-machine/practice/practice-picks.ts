@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { ClawWinner } from "@/components/claw/types";
+import { randomIndex } from "@/lib/random-index";
 
 export const ANSWERS = ["works", "slow", "fails", "lost"] as const;
 /** What the pretend server does with the next press. */
@@ -48,8 +49,7 @@ function makeProject(index: number, hasHardNames: boolean): ClawWinner {
 }
 
 function draw(pool: readonly ClawWinner[]): ClawWinner {
-  const [roll] = crypto.getRandomValues(new Uint32Array(1));
-  const winner = pool[roll % pool.length];
+  const winner = pool[randomIndex(pool.length)];
   return { ...winner, note: `1 of ${pool.length} · practice pick` };
 }
 
