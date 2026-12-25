@@ -1,0 +1,4 @@
+/* Only these two folders are scanned, so new pages never carry 8-bit styles. */
+@import "tailwindcss" source(none);
+@source ".";
+@source "../../components/toy-drop";

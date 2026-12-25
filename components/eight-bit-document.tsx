@@ -1,9 +1,8 @@
-import type { Metadata } from "next";
-
 import { Geist, Geist_Mono } from "next/font/google";
+import type { ReactNode } from "react";
 
-import "./globals.css";
-import "./retro-globals.css";
+import "@/app/globals.css";
+import "@/app/retro-globals.css";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 
 import "@/components/ui/8bit/styles/retro.css";
@@ -25,40 +24,8 @@ const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
 });
 
-export const metadata: Metadata = {
-  authors: [{ name: "OrcDev" }],
-  description:
-    "Submit your project for live code reviews by OrcDev. Get actionable feedback on code quality, architecture, and UX.",
-  openGraph: {
-    description:
-      "Submit your project for live code reviews by OrcDev. Get actionable feedback on code quality, architecture, and UX.",
-    images: [
-      {
-        alt: "OrcDev",
-        height: 512,
-        url: "/orcdev.png",
-        width: 512,
-      },
-    ],
-    siteName: "OrcDev",
-    title: "OrcDev Project Review",
-    type: "website",
-  },
-  title: "OrcDev Project Review",
-  twitter: {
-    card: "summary_large_image",
-    description:
-      "Submit your project for live code reviews by OrcDev. Get actionable feedback on code quality, architecture, and UX.",
-    images: ["/orcdev.png"],
-    title: "OrcDev Project Review",
-  },
-};
-
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+/** The current 8-bit look: themes, pixel font, header and footer. */
+export function EightBitDocument({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body
