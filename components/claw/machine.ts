@@ -423,6 +423,14 @@ export class Machine {
     for (const type of ["pointerup", "pointercancel"]) {
       window.addEventListener(type, () => this.buttonUp(), { signal });
     }
+    // A hidden tab pauses the show. It goes on where it was.
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        this.#lastFrame = performance.now();
+      },
+      { signal }
+    );
     root.addEventListener(
       "fullscreenchange",
       () =>
@@ -459,7 +467,8 @@ export class Machine {
 
   #tick(now: number) {
     this.#frame = requestAnimationFrame((time) => this.#tick(time));
-    const gap = now - this.#lastFrame;
+    // A frame's own time can lie just before the last event.
+    const gap = Math.max(0, now - this.#lastFrame);
     const isRunning = this.#show.state === "running";
     const stage = this.#stage;
     if (stage && !(isRunning || this.#isOnScreen)) {
@@ -473,9 +482,10 @@ export class Machine {
       return;
     }
     this.#lastFrame = now;
-    // A hidden tab pauses the show instead of jumping ahead.
+    // The show keeps to the clock down to 2 frames a second, so a slow computer
+    // does not stretch a pick. The scene takes smaller steps.
+    this.#show.update(Math.min(gap / 1000, 0.5));
     const delta = Math.min(gap / 1000, 0.1);
-    this.#show.update(delta);
     const isMoving = MOVING.includes(this.#show.beat);
     this.#sound.motor(stage && isMoving ? stage.speed : 0);
     if (stage) {

@@ -191,21 +191,24 @@ export class Show {
     this.#pick.abort();
   }
 
+  /** At most one new beat per call, so slow frames never skip or stack one. */
   update(delta: number) {
-    this.#time += this.state === "running" ? delta : 0;
-    while (this.state === "running" && this.#time >= this.seconds) {
-      const next = this.#cut[this.#index + 1]?.[0];
-      if ((next === "travel" || next === "spotlight") && !this.winner) {
-        this.#time = this.seconds;
-        this.isWaiting = true;
-        return;
-      }
-      if (next) {
-        const left = this.isWaiting ? 0 : this.#time - this.seconds;
-        this.#enter(this.#index + 1, left);
-      } else {
-        this.#revealWhenKnown();
-      }
+    if (this.state !== "running") {
+      return;
+    }
+    this.#time += delta;
+    if (this.#time < this.seconds) {
+      return;
+    }
+    const next = this.#cut[this.#index + 1]?.[0];
+    if ((next === "travel" || next === "spotlight") && !this.winner) {
+      this.#time = this.seconds;
+      this.isWaiting = true;
+    } else if (next) {
+      const left = this.isWaiting ? 0 : this.#time - this.seconds;
+      this.#enter(this.#index + 1, left);
+    } else {
+      this.#revealWhenKnown();
     }
   }
 
