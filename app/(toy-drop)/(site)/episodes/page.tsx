@@ -6,6 +6,7 @@ import { PageHeader, Section } from "@/components/toy-drop/page";
 import { Skeleton } from "@/components/toy-drop/skeleton";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { livestreams } from "@/config/livestreams";
+import { pageMetadata } from "@/config/site-metadata";
 import { getEpisodes, getReviewedProjects } from "@/server/episode-queries";
 import { EpisodeList } from "./episode-list";
 import { EpisodeSearch } from "./episode-search";
@@ -13,6 +14,16 @@ import { groupByEpisode } from "./episodes";
 import { HideWhileSearching } from "./hide-while-searching";
 import { mergeRecordings, type Recording } from "./recordings";
 import { StreamBand } from "./stream-band";
+
+export const metadata = pageMetadata({
+  description:
+    "Every open source project OrcDev reviewed, episode by episode, with search and all livestream recordings.",
+  picture: {
+    alt: "Three toy orcs on a shelf full of episodes",
+    name: "episodes",
+  },
+  title: "Episodes",
+});
 
 export default function EpisodesPage() {
   return (
