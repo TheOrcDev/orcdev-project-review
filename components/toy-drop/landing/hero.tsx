@@ -170,7 +170,7 @@ function After({
   episode: Episode;
   next: Episode | null;
 }) {
-  const replayUrl = episode.youtubeUrl ?? episode.twitchUrl;
+  const replayUrl = episode.youtubeUrl ?? episode.twitchUrl ?? episode.xUrl;
 
   return (
     <Pitch
@@ -234,6 +234,11 @@ export function Hero(props: HeroProps) {
         />
       ) : null}
       <ClawWindow waiting={waiting} />
+      {/* Stays in place while the rest is swapped, so the change is read out. */}
+      <p className="sr-only" role="status">
+        {state.phase === "live" ? "OrcDev is live now." : null}
+        {state.phase === "after" ? "The stream has ended." : null}
+      </p>
     </section>
   );
 }

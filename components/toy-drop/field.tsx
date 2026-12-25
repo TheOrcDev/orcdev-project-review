@@ -4,6 +4,9 @@ import { type ComponentProps, type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
 
 interface FieldProps {
+  /** Set by the field itself, from `hint` and `error`. */
+  "aria-describedby"?: never;
+  "aria-invalid"?: never;
   /** One message or several. An empty value means the field is fine. */
   error?: string | (string | undefined)[];
   /** Keeps the label for screen readers only, for example on a search box. */

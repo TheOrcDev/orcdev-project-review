@@ -18,8 +18,9 @@ import {
 } from "@/lib/project-rules";
 import { createProject } from "@/server/projects";
 
-const NOT_SENT =
-  "Your project was not sent. Check your connection and try again.";
+/** Without an answer nobody knows if it was saved. The server keeps it once. */
+const NO_ANSWER =
+  "No answer came back, so your project may not have arrived. Check your connection and try again. It cannot go in twice.";
 
 type FieldErrors = Partial<Record<ProjectField, string>>;
 
@@ -38,7 +39,7 @@ async function sendProject(
     }
     return { ok: true };
   } catch {
-    return { message: NOT_SENT, ok: false };
+    return { message: NO_ANSWER, ok: false };
   }
 }
 
