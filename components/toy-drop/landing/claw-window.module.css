@@ -1,0 +1,45 @@
+/*
+ * The claw hangs from a point above the page. Both movements start from the
+ * place it has in the still, so nothing jumps, and only move a layer that is
+ * already drawn.
+ */
+.sway {
+  transform-origin: 50% -600px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sway {
+    animation: sway 7s 1s infinite;
+  }
+
+  .bob {
+    animation: bob 2.6s 1s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes sway {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1);
+  }
+
+  25% {
+    transform: rotate(0.7deg);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+
+  75% {
+    transform: rotate(-0.7deg);
+    animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0);
+  }
+
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes bob {
+  to {
+    transform: translateY(-5px);
+  }
+}
