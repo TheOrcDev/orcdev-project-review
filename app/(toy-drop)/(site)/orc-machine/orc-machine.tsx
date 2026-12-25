@@ -34,6 +34,12 @@ export function OrcMachine({
     shown,
     undo,
   } = usePicks(firstPool);
+  // The box itself can beat the record during a stream. Picks take projects out
+  // of it again, but a record never goes down. 0: it could not be read.
+  const [best, setBest] = useState(record);
+  if (best > 0 && pool.length > best) {
+    setBest(pool.length);
+  }
 
   return (
     <>
@@ -52,8 +58,7 @@ export function OrcMachine({
               ? { isBusy, onClick: () => undo(shown, "put_back") }
               : undefined
           }
-          // Also when the box itself beats the record during a stream.
-          record={record && Math.max(record, pool.length)}
+          record={best}
           ref={claw}
         />
       </div>
