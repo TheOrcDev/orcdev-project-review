@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { Episode, StreamState } from "@/server/episode-queries";
 import { Badge } from "../badge";
@@ -11,6 +11,7 @@ import { countWord } from "./count-word";
 import { NextStream } from "./next-stream";
 
 const CHANNEL_URL = "https://youtube.com/@orcdev";
+const TWITCH_URL = "https://www.twitch.tv/orcdev";
 const NEARLY_EMPTY = 5;
 
 export interface HeroProps {
@@ -87,6 +88,23 @@ function Pitch({
 const CONTENTS =
   "Contents: open source. Small parts included, node_modules not included.";
 
+/** Leads to where the streams are. Larger to tap than it looks. */
+function NextStreamBadge(props: ComponentProps<typeof NextStream>) {
+  return (
+    <a
+      className="group relative inline-flex rounded-lg after:absolute after:-inset-1.5"
+      href={TWITCH_URL}
+      rel="noopener noreferrer"
+      target="_blank"
+    >
+      <Badge className="decoration-2 underline-offset-4 group-hover:underline">
+        <NextStream {...props} />
+      </Badge>
+      <span className="sr-only">(watch on Twitch, opens in a new tab)</span>
+    </a>
+  );
+}
+
 function Before({
   next,
   nextIsSoon,
@@ -104,9 +122,10 @@ function Before({
         </>
       }
       badge={
-        <Badge>
-          <NextStream isSoon={nextIsSoon} startsAt={next?.startsAt ?? null} />
-        </Badge>
+        <NextStreamBadge
+          isSoon={nextIsSoon}
+          startsAt={next?.startsAt ?? null}
+        />
       }
       finePrint={CONTENTS}
       title="Drop your project in the box."
@@ -189,13 +208,11 @@ function After({
         </>
       }
       badge={
-        <Badge>
-          {next ? (
-            <NextStream isSoon={nextIsSoon} startsAt={next.startsAt} />
-          ) : (
-            `Episode ${episode.number} has ended`
-          )}
-        </Badge>
+        next ? (
+          <NextStreamBadge isSoon={nextIsSoon} startsAt={next.startsAt} />
+        ) : (
+          <Badge>Episode {episode.number} has ended</Badge>
+        )
       }
       finePrint={
         next ? CONTENTS : <NextStream isSoon={false} startsAt={null} />
