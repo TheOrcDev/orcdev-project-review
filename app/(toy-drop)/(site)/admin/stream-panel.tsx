@@ -9,7 +9,11 @@ import { Notice } from "@/components/toy-drop/notice";
 import { Skeleton } from "@/components/toy-drop/skeleton";
 import { StreamTime } from "@/components/toy-drop/stream-time";
 import { toast } from "@/components/toy-drop/toaster";
-import type { EpisodeResult, EpisodeStatus } from "@/lib/episode-rules";
+import type {
+  EpisodeInput,
+  EpisodeResult,
+  EpisodeStatus,
+} from "@/lib/episode-rules";
 import type { Episode } from "@/server/episode-queries";
 import { saveEpisode, setEpisodeStatus } from "@/server/episodes";
 
@@ -152,28 +156,23 @@ function StreamForm({
     });
   }
 
-  function save() {
+  function toInput(): EpisodeInput {
     const { startsAt, ...links } = values;
     const shown = edit?.shown ?? episode;
     const typedStart = startsAt ? new Date(startsAt).toISOString() : null;
-    return saveEpisode({
+    return {
       ...links,
       number,
       shownStatus: shown.status,
       // Only when it was edited: this tab may not know the real start yet.
       startsAt: startsAt === toDraft(shown).startsAt ? undefined : typedStart,
-    });
+    };
   }
 
   /** Going live also saves what is typed, so a pasted link is never lost. */
-  async function changeStatus(next: EpisodeStatus) {
-    if (edit) {
-      const saved = await save();
-      if (!saved.ok) {
-        return saved;
-      }
-    }
-    return setEpisodeStatus(number, next, isOtherNumber);
+  function changeStatus(next: EpisodeStatus) {
+    const details = edit ? toInput() : null;
+    return setEpisodeStatus(number, next, isOtherNumber, details);
   }
 
   const busy = (name: EpisodeStatus | "save") => isPending && action === name;
@@ -189,7 +188,9 @@ function StreamForm({
           onSubmit={(event) => {
             event.preventDefault();
             if (!isPending) {
-              run("save", `Episode ${number} saved`, save);
+              run("save", `Episode ${number} saved`, () =>
+                saveEpisode(toInput())
+              );
             }
           }}
         >
