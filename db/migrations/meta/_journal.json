@@ -22,6 +22,13 @@
       "when": 1772575364438,
       "tag": "0002_cuddly_tinkerer",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798146756466,
+      "tag": "0003_add-picks-table",
+      "breakpoints": true
     }
   ]
 }

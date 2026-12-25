@@ -1,6 +1,9 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -139,6 +142,51 @@ export const votes = pgTable(
   (t) => [uniqueIndex("votes_round_user_idx").on(t.roundId, t.userId)]
 );
 
+// ─── Picks ──────────────────────────────────────────────────────
+
+/** Copy of the project at pick time: archiving deletes the original row. */
+export interface PickedProject {
+  description: string;
+  githubRepoUrl: string;
+  id: string;
+  name: string;
+  xHandle: string | null;
+}
+
+export const picks = pgTable(
+  "picks",
+  {
+    archivedAt: timestamp("archived_at"),
+    episodeNumber: integer("episode_number"),
+    id: uuid("id").primaryKey().defaultRandom(),
+    pickedAt: timestamp("picked_at").defaultNow().notNull(),
+    pickedBy: text("picked_by").notNull(),
+    poolSize: integer("pool_size").notNull(),
+    project: jsonb("project").$type<PickedProject>().notNull(),
+    // No foreign key: archiving deletes projects, the pick stays.
+    projectId: uuid("project_id").notNull(),
+    // Sent by the page, so repeating a request returns the same pick.
+    requestId: uuid("request_id").notNull().unique(),
+    revealedAt: timestamp("revealed_at"),
+    rulesVersion: text("rules_version").notNull(),
+    ticket: integer("ticket").notNull(),
+    ticketsTotal: integer("tickets_total").notNull(),
+    voidAction: text("void_action", { enum: ["put_back", "discard"] }),
+    voidedAt: timestamp("voided_at"),
+    voidReason: text("void_reason"),
+  },
+  (t) => [
+    // At most one pick may be open (neither revealed nor voided).
+    uniqueIndex("picks_one_open")
+      .on(sql`(true)`)
+      .where(sql`${t.revealedAt} IS NULL AND ${t.voidedAt} IS NULL`),
+    check(
+      "picks_void_action",
+      sql`(${t.voidAction} IS NULL) = (${t.voidedAt} IS NULL) AND (${t.voidAction} IS NULL OR ${t.voidAction} IN ('put_back', 'discard'))`
+    ),
+  ]
+);
+
 // ─── Types ──────────────────────────────────────────────────────
 
 export type SelectProject = typeof projects.$inferSelect;
@@ -147,9 +195,11 @@ export type SelectReviewedProject = typeof reviewedProjects.$inferSelect;
 export type InsertReviewedProject = typeof reviewedProjects.$inferInsert;
 export type SelectVotingRound = typeof votingRounds.$inferSelect;
 export type SelectVote = typeof votes.$inferSelect;
+export type SelectPick = typeof picks.$inferSelect;
 
 export const schema = {
   accounts,
+  picks,
   previouslySubmittedProjects,
   projects,
   records,
