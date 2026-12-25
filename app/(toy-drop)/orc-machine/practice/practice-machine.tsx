@@ -14,6 +14,7 @@ import {
   ROOMS,
   SOUND_SETS,
 } from "@/components/claw/settings";
+import { Button } from "@/components/toy-drop/button";
 import styles from "./practice.module.css";
 import { ANSWERS, usePracticePicks } from "./practice-picks";
 
@@ -177,14 +178,14 @@ function PracticeRound({
         onStart={onStart}
         pool={pool}
       />
-      <p className={styles.actions}>
-        <button onClick={addProject} type="button">
+      <div className={styles.actions}>
+        <Button onClick={addProject} size="sm" variant="secondary">
           Send in one more project
-        </button>
-        <button onClick={onRestart} type="button">
+        </Button>
+        <Button onClick={onRestart} size="sm" variant="secondary">
           Fill the box again
-        </button>
-      </p>
+        </Button>
+      </div>
     </div>
   );
 }
