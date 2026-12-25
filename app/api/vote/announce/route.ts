@@ -1,11 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { db } from "@/db/drizzle";
 import { accounts, votes, votingRounds } from "@/db/schema";
 import { auth } from "@/lib/auth";
 
 const ADMIN_GITHUB_ID = "7549148"; // TheOrcDev
+const announceBody = z.object({ roundId: z.uuid() });
 
 export async function POST(req: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -29,7 +31,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
-  const { roundId } = await req.json();
+  const body = announceBody.safeParse(await req.json().catch(() => null));
+  if (!body.success) {
+    return NextResponse.json({ error: "roundId is required" }, { status: 400 });
+  }
+  const { roundId } = body.data;
 
   // Get the round
   const [round] = await db

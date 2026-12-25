@@ -20,9 +20,9 @@ export const auth = betterAuth({
     },
   },
   trustedOrigins: [
-    process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
-    "http://localhost:3000",
-  ],
+    process.env.BETTER_AUTH_URL,
+    process.env.NODE_ENV === "production" ? null : "http://localhost:3000",
+  ].filter((origin): origin is string => Boolean(origin)),
 });
 
 export type Session = typeof auth.$Infer.Session;

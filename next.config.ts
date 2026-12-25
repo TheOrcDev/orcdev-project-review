@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withResponseHeaders } from "./config/response-headers";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -8,4 +9,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withResponseHeaders(nextConfig);
