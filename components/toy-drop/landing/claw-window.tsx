@@ -103,6 +103,9 @@ export function ClawWindow({ waiting }: { waiting: number }) {
               ? "left-[-12%] mb-[-17.4%] aspect-[2/3] w-[124%]"
               : "left-[-45%] mb-[-4.7%] aspect-[8/5] w-[190%]"
           )}
+          // New pictures for the new shape, or the old ones stay in it,
+          // squeezed, until the new ones have loaded.
+          key={isPile ? "pile" : "few"}
         >
           <Picture
             alt={altText(toys)}
