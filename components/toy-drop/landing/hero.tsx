@@ -8,7 +8,6 @@ import { prefetchFor } from "../old-pages";
 import { TextLink } from "../text-link";
 import { ClawWindow } from "./claw-window";
 import { countWord } from "./count-word";
-import { LiveRefresh } from "./live-refresh";
 import { NextStream } from "./next-stream";
 
 const CHANNEL_URL = "https://youtube.com/@orcdev";
@@ -223,14 +222,11 @@ export function Hero(props: HeroProps) {
         <Before next={state.next} nextIsSoon={props.nextIsSoon} />
       ) : null}
       {state.phase === "live" ? (
-        <>
-          <LiveRefresh />
-          <Live
-            episode={state.episode}
-            latestPick={props.latestPick}
-            pickCount={props.pickCount}
-          />
-        </>
+        <Live
+          episode={state.episode}
+          latestPick={props.latestPick}
+          pickCount={props.pickCount}
+        />
       ) : null}
       {state.phase === "after" ? (
         <After
