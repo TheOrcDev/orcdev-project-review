@@ -12,11 +12,18 @@ function nameSize(name: string) {
   return letters <= 30 ? "medium" : "small";
 }
 
+/** Takes the pick back from the card itself: in full screen it is all there is. */
+export interface PutBack {
+  isBusy: boolean;
+  onClick: () => void;
+}
+
 interface ResultCardProps {
   cardRef: RefObject<HTMLElement | null>;
   hasNext: boolean;
   onClose: () => void;
   onNext: () => void;
+  putBack?: PutBack;
   winner: ClawWinner;
 }
 
@@ -26,6 +33,7 @@ export function ResultCard({
   hasNext,
   onClose,
   onNext,
+  putBack,
   winner,
 }: ResultCardProps) {
   const [copyLabel, setCopyLabel] = useState("Copy link");
@@ -80,8 +88,23 @@ export function ResultCard({
             {copyLabel}
           </button>
         ) : null}
+        {putBack ? (
+          <button
+            aria-disabled={putBack.isBusy}
+            className={styles.copy}
+            onClick={putBack.isBusy ? undefined : putBack.onClick}
+            type="button"
+          >
+            Put it back
+          </button>
+        ) : null}
         {hasNext ? (
-          <button className={styles.next} onClick={onNext} type="button">
+          <button
+            aria-disabled={putBack?.isBusy}
+            className={styles.next}
+            onClick={onNext}
+            type="button"
+          >
             Pick the next one
           </button>
         ) : null}
