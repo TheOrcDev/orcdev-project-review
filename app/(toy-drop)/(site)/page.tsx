@@ -22,18 +22,18 @@ export const metadata = pageMetadata({
 export default async function LandingPage() {
   const [stream, shelf] = await Promise.all([getStream(), getShelf()]);
   const { state } = stream;
-  // Archiving moves the picks of an ended stream to the shelf.
+  // Archiving moves the picks of a stream to the shelf, also when it is live.
   const archived =
-    state.phase === "after"
-      ? shelf.episodes.find(({ number }) => number === state.episode.number)
-      : undefined;
+    state.phase === "before"
+      ? undefined
+      : shelf.episodes.find(({ number }) => number === state.episode.number);
 
   return (
     <main>
       <Hero
         latestPick={stream.picks.at(0)?.name}
         nextIsSoon={stream.nextIsSoon}
-        pickCount={archived?.projects ?? stream.pickCount}
+        pickCount={(archived?.projects ?? 0) + stream.pickCount}
         state={state}
         votingOpen={stream.votingOpen}
         waiting={stream.waiting}

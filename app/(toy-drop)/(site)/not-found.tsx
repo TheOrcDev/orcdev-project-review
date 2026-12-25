@@ -19,7 +19,7 @@ export default function NotFound() {
         title="Uh-oh! Nothing in this box."
       >
         <Button asChild className="mt-4" size="lg">
-          <Link href="/">Return to home page</Link>
+          <Link href="/">Go to the front page</Link>
         </Button>
       </PageHeader>
       <PackCard

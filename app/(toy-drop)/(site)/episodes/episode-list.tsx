@@ -93,7 +93,7 @@ export function EpisodeList({ episodes }: { episodes: Episode[] }) {
               Clear search
             </Button>
             <Button asChild>
-              <Link href="/submit-project">Submit a project</Link>
+              <Link href="/submit-project">Submit your project</Link>
             </Button>
           </div>
         </Notice>
@@ -101,7 +101,9 @@ export function EpisodeList({ episodes }: { episodes: Episode[] }) {
 
       {visible.length < found.length ? (
         <div className="mt-10 flex justify-center">
-          <Button onClick={openAll}>Show all {found.length} episodes</Button>
+          <Button onClick={openAll} variant="secondary">
+            Show all {found.length} episodes
+          </Button>
         </div>
       ) : null}
     </>

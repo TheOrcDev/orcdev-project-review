@@ -10,10 +10,10 @@ const nextConfig: NextConfig = {
     // TypeScript 7 has no JavaScript compiler API; Next typechecks via `tsc`.
     useTypeScriptCli: true,
   },
-  // Both pages became /episodes. Temporary, so browsers do not remember it
-  // if the old pages ever come back.
   // The claw pictures are about a third of the size in AVIF.
   images: { formats: ["image/avif", "image/webp"] },
+  // Both pages became /episodes. Temporary, so browsers do not remember it
+  // if the old pages ever come back.
   redirects: () => [
     {
       destination: "/episodes",

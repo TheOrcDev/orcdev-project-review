@@ -13,7 +13,7 @@ import { CreateRoundForm } from "./create-round-form";
 import { StreamControls } from "./stream-controls";
 
 const formatDate = (date: Date) =>
-  date.toLocaleDateString("en-US", { dateStyle: "medium" });
+  date.toLocaleDateString("en-GB", { dateStyle: "medium" });
 
 export async function AdminContent() {
   await connection();
@@ -55,7 +55,7 @@ export async function AdminContent() {
                       {round.title}
                     </h3>
                     <p className="text-base">
-                      Batch {round.batch}, {formatDate(round.opensAt)} to{" "}
+                      Episode {round.batch}, {formatDate(round.opensAt)} to{" "}
                       {formatDate(round.closesAt)}
                     </p>
                   </div>

@@ -15,7 +15,7 @@ export function Toaster() {
           border: "2px solid var(--color-ink)",
           borderRadius: "1rem",
           color: "var(--color-ink)",
-          fontFamily: "inherit",
+          fontFamily: "var(--font-sans)",
           fontSize: "1rem",
           fontWeight: 600,
         },
