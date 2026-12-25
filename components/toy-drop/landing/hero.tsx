@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { TWITCH_URL, YOUTUBE_URL } from "@/config/channels";
 import { cn } from "@/lib/utils";
 import type { Episode, StreamState } from "@/server/episode-queries";
 import { Badge } from "../badge";
@@ -10,8 +11,6 @@ import { ClawWindow } from "./claw-window";
 import { countWord } from "./count-word";
 import { NextStream } from "./next-stream";
 
-const CHANNEL_URL = "https://youtube.com/@orcdev";
-const TWITCH_URL = "https://www.twitch.tv/orcdev";
 const NEARLY_EMPTY = 5;
 
 export interface HeroProps {
@@ -117,7 +116,7 @@ function Before({
           {next?.youtubeUrl ? (
             <TextLink href={next.youtubeUrl}>Remind me on YouTube</TextLink>
           ) : (
-            <TextLink href={CHANNEL_URL}>Subscribe on YouTube</TextLink>
+            <TextLink href={YOUTUBE_URL}>Subscribe on YouTube</TextLink>
           )}
         </>
       }
@@ -148,7 +147,7 @@ function Live({
   ].filter((place): place is { href: string; label: string } =>
     Boolean(place.href)
   );
-  const [main = { href: CHANNEL_URL, label: "YouTube" }, ...others] = places;
+  const [main = { href: YOUTUBE_URL, label: "YouTube" }, ...others] = places;
 
   return (
     <Pitch
@@ -195,7 +194,7 @@ function After({
     <Pitch
       actions={
         <>
-          <MainAction href={replayUrl ?? CHANNEL_URL}>
+          <MainAction href={replayUrl ?? YOUTUBE_URL}>
             {replayUrl ? "Watch the replay" : "Watch on YouTube"}
           </MainAction>
           {votingOpen ? (

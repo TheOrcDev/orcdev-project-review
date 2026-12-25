@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Button } from "@/components/toy-drop/button";
 import { PageHeader, subheadingClass } from "@/components/toy-drop/page";
 import { TextLink } from "@/components/toy-drop/text-link";
+import { YOUTUBE_URL } from "@/config/channels";
 import { ToyBox } from "./toy-box";
 
 export function SubmitSuccess({
+  invite,
   name,
   onSubmitAnother,
 }: {
+  invite: ReactNode;
   name: string;
   onSubmitAnother: () => void;
 }) {
@@ -38,6 +41,7 @@ export function SubmitSuccess({
       />
       <ToyBox className="lg:col-start-2 lg:row-span-2 lg:row-start-1" dropped />
       <div className="flex flex-col items-start gap-6">
+        {invite}
         <p>
           Each stream, the claw picks projects at random. If yours comes up,
           OrcDev explores it live, shares feedback and gives it some spotlight
@@ -51,22 +55,11 @@ export function SubmitSuccess({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-7 gap-y-5">
-          <Button asChild size="lg">
-            <a
-              href="https://join.thehorde.dev/"
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              Join the Horde
-            </a>
-          </Button>
-          <TextLink href="https://youtube.com/@orcdev">
-            Subscribe on YouTube
-          </TextLink>
+          <TextLink href="https://join.thehorde.dev/">Join the Horde</TextLink>
+          <TextLink href={YOUTUBE_URL}>Subscribe on YouTube</TextLink>
         </div>
         <p className="text-base">
-          Subscribers don’t miss it when their project shows up. May your code
-          be clean and your stars ever rising.
+          May your code be clean and your stars ever rising.
         </p>
         <Button onClick={onSubmitAnother} variant="secondary">
           Submit another project
