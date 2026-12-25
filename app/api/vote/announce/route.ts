@@ -3,10 +3,10 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/drizzle";
-import { votes, votingRounds } from "@/db/schema";
-import { canAnnounceWinner } from "@/lib/admin";
+import { accounts, votes, votingRounds } from "@/db/schema";
 import { auth } from "@/lib/auth";
 
+const ADMIN_GITHUB_ID = "7549148"; // TheOrcDev
 const announceBody = z.object({
   projectId: z.uuid().optional(),
   roundId: z.uuid(),
@@ -18,7 +18,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
 
-  if (!(await canAnnounceWinner(session.user.id))) {
+  // Check if user is admin via GitHub account ID
+  const [account] = await db
+    .select()
+    .from(accounts)
+    .where(
+      and(
+        eq(accounts.userId, session.user.id),
+        eq(accounts.providerId, "github")
+      )
+    )
+    .limit(1);
+
+  if (!account || account.accountId !== ADMIN_GITHUB_ID) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
