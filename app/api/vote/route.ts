@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db/drizzle";
 import { reviewedProjects, votes, votingRounds } from "@/db/schema";
 import { auth } from "@/lib/auth";
+import { hasErrorCode, UNIQUE_VIOLATION } from "@/lib/db-errors";
 import { checkGitHubAccount } from "@/lib/github-account";
 
 export async function POST(request: Request) {
@@ -106,6 +107,13 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, votedFor: project.name });
   } catch (error) {
+    // Two votes at the same moment: the database keeps the first one.
+    if (hasErrorCode(error, UNIQUE_VIOLATION)) {
+      return NextResponse.json(
+        { error: "You already voted in this round" },
+        { status: 409 }
+      );
+    }
     console.error("Vote error:", error);
     return NextResponse.json(
       { error: "Something went wrong" },
