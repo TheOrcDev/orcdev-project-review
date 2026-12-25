@@ -77,7 +77,12 @@ export const getReviewedProjects = unstable_cache(
 );
 
 /** What the hero shows, worked out from stored episodes and the time. */
-export function toStreamState(all: Episode[], now: number): StreamState {
+export function toStreamState(
+  all: Episode[],
+  now: number,
+  /** The episode the next archive makes: older ones are over, live or not. */
+  nextNumber: number
+): StreamState {
   const live = all.find((episode) => episode.status === "live");
   if (live) {
     return { episode: live, phase: "live" };
@@ -90,7 +95,9 @@ export function toStreamState(all: Episode[], now: number): StreamState {
     all
       .filter(
         (episode) =>
-          episode.status === "planned" && startOf(episode) > now - LATE_MS
+          episode.status === "planned" &&
+          episode.number >= nextNumber &&
+          startOf(episode) > now - LATE_MS
       )
       .sort((a, b) => startOf(a) - startOf(b))
       .at(0) ?? null;
@@ -109,7 +116,12 @@ export function toStreamState(all: Episode[], now: number): StreamState {
 /** Depends on the time, so call it inside a Suspense boundary. */
 export async function getStreamState(): Promise<StreamState> {
   await connection();
-  return toStreamState(await getEpisodes(), Date.now());
+  const [all, reviewed] = await Promise.all([
+    getEpisodes(),
+    // Newest episode first. Without it, only an archived one may show longer.
+    getReviewedProjects().catch(() => []),
+  ]);
+  return toStreamState(all, Date.now(), (reviewed.at(0)?.batch ?? 0) + 1);
 }
 
 /** The number archiving will give to the picks of the current stream. */

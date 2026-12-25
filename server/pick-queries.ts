@@ -4,8 +4,11 @@ import { db } from "@/db/drizzle";
 import { picks, projects } from "@/db/schema";
 import { hasErrorCode } from "@/lib/db-errors";
 
+/** What shows the number of waiting projects. A submission updates only this. */
+export const QUEUE_TAG = "queue";
+
 /** Stream viewers are several seconds behind, so public pages wait this long. */
-const PUBLIC_DELAY = sql`interval '30 seconds'`;
+export const PUBLIC_DELAY = sql`interval '30 seconds'`;
 
 /** A table or a column does not exist yet. */
 const MISSING = ["42P01", "42703"];
