@@ -11,5 +11,5 @@ export const isRepo = (repoUrl: string) => sql`regexp_replace(
     lower(trim(${projects.githubRepoUrl}))
     from '^(?:https?://)?(?:www[.])?(github[.]com/[^/?#]+/[^/?#]+)'
   ),
-  '[.]git$', ''
+  '([.]git)+$', ''
 ) = ${repoUrl.replace("https://", "")}`;

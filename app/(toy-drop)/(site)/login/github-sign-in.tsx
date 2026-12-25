@@ -23,7 +23,7 @@ export function GitHubSignInButton(props: ButtonProps) {
 }
 
 export function GitHubSignIn() {
-  const callbackURL = useSearchParams().get("callbackURL") ?? "/vote";
+  const callbackURL = useSearchParams().get("callbackURL") ?? undefined;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 

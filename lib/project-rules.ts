@@ -7,14 +7,15 @@ export const NAME_MAX = 50;
 export const DESCRIPTION_MAX = 1000;
 
 // Joiners are invisible too, but emoji and some scripts need them.
-const JOINERS = /\u200C|\u200D|\uFE0E|\uFE0F/g;
+export const JOINER_CHARACTERS = "\u200C\u200D\uFE0E\uFE0F";
+const JOINERS = new RegExp(`[${JOINER_CHARACTERS}]`, "g");
 /** Characters that show nothing or change the reading direction of a page. */
 const INVISIBLE =
   /(?![\r\n\t]|\u200C|\u200D|\uFE0E|\uFE0F)[\p{Cc}\p{Default_Ignorable_Code_Point}\u2800]/gu;
 const SPACES = /\s+/g;
 const REPO =
   /^(?:https?:\/\/)?(?:www\.)?github\.com\/([a-z\d](?:-?[a-z\d]){0,38})\/([\w.-]{1,100})(?:[/?#].*)?$/i;
-const GIT_SUFFIX = /\.git$/;
+const GIT_SUFFIX = /(?:\.git)+$/;
 const DOTS_ONLY = /^\.*$/;
 const X_HANDLE = /^@?(\w{1,15})$/;
 const X_LINK =

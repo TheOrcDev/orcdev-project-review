@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { VOTING_ENABLED, VOTING_OFF_MESSAGE } from "@/config/voting";
 import { db } from "@/db/drizzle";
 import { reviewedProjects, votes, votingRounds } from "@/db/schema";
 import { auth } from "@/lib/auth";
@@ -9,6 +10,10 @@ import { hasErrorCode, UNIQUE_VIOLATION } from "@/lib/db-errors";
 import { checkGitHubAccount } from "@/lib/github-account";
 
 export async function POST(request: Request) {
+  if (!VOTING_ENABLED) {
+    return NextResponse.json({ error: VOTING_OFF_MESSAGE }, { status: 403 });
+  }
+
   try {
     // 1. Check auth
     const session = await auth.api.getSession({ headers: await headers() });

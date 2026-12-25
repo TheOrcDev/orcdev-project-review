@@ -1,3 +1,4 @@
+import { VOTING_ENABLED } from "@/config/voting";
 import { Section, sectionHeadingClass, subheadingClass } from "../page";
 import { TextLink } from "../text-link";
 
@@ -8,12 +9,19 @@ const ways = [
     text: "Talk code with the Horde and show what you are building.",
     title: "Discord",
   },
-  {
-    href: "/vote",
-    link: "Vote for a pick",
-    text: "Sign in and vote for your favorite pick after the stream.",
-    title: "GitHub",
-  },
+  VOTING_ENABLED
+    ? {
+        href: "/vote",
+        link: "Vote for a pick",
+        text: "Sign in and vote for your favorite pick after the stream.",
+        title: "GitHub",
+      }
+    : {
+        href: "https://github.com/TheOrcDev/orcdev-project-review",
+        link: "See the code",
+        text: "This site is open source too. Look inside and see how it works.",
+        title: "GitHub",
+      },
   {
     href: "/submit-project",
     link: "Submit with your handle",
