@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/toy-drop/skeleton";
 import { TextLink } from "@/components/toy-drop/text-link";
 import { livestreams } from "@/config/livestreams";
 import { pageMetadata } from "@/config/site-metadata";
+import { VOTING_ENABLED } from "@/config/voting";
 import { getEpisodes, getReviewedProjects } from "@/server/episode-queries";
 import { getPublicRounds } from "@/server/round-queries";
 import { EpisodeList } from "./episode-list";
@@ -153,7 +154,7 @@ async function loadEpisodes() {
       getReviewedProjects(),
       // Without these two the boxes only miss their links.
       getEpisodes().catch(() => []),
-      getPublicRounds().catch(() => []),
+      VOTING_ENABLED ? getPublicRounds().catch(() => []) : [],
     ]);
     return groupByEpisode(projects, streams, rounds, Date.now());
   } catch (error) {

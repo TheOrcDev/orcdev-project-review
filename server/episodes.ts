@@ -1,6 +1,6 @@
 "use server";
 
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { db } from "@/db/drizzle";
 import { episodes, reviewedProjects } from "@/db/schema";
@@ -19,7 +19,7 @@ import {
   episodeRules,
   episodeStatus,
 } from "@/lib/episode-rules";
-import { EPISODES_TAG } from "@/server/episode-queries";
+import { EPISODES_TAG, getNextEpisodeNumber } from "@/server/episode-queries";
 
 /** Going live again within this time continues the same stream. */
 const SAME_STREAM_MS = 12 * 60 * 60 * 1000;
@@ -29,12 +29,14 @@ const UNAUTHORIZED: EpisodeResult = {
   ok: false,
 };
 
+const ANOTHER_IS_LIVE: EpisodeResult = {
+  message: "Another episode is still live. End that stream first.",
+  ok: false,
+};
+
 function failure(error: unknown): EpisodeResult {
   if (hasErrorCode(error, UNIQUE_VIOLATION)) {
-    return {
-      message: "Another episode is still live. End that stream first.",
-      ok: false,
-    };
+    return ANOTHER_IS_LIVE;
   }
   console.error("Saving an episode failed", error);
   return {
@@ -139,12 +141,45 @@ function realStart(next: EpisodeStatus, date: Date) {
 }
 
 /**
+ * Why this episode should not go live now, or null. The Orc Machine numbers its
+ * archive by itself: under another number than the stream, the projects and the
+ * recording end up at different episodes.
+ */
+async function findGoLiveProblem(
+  number: number,
+  anyNumber: boolean
+): Promise<EpisodeResult | null> {
+  const [archivesAs, [live]] = await Promise.all([
+    getNextEpisodeNumber(),
+    db
+      .select({ number: episodes.number })
+      .from(episodes)
+      .where(eq(episodes.status, "live")),
+  ]);
+  if (live && live.number !== number) {
+    return ANOTHER_IS_LIVE;
+  }
+  if (live || anyNumber === true || archivesAs === number) {
+    return null;
+  }
+  return {
+    archivesAs,
+    message: `Not live yet. The Orc Machine will archive the next picks as episode ${archivesAs}, not ${number}. Choose episode ${archivesAs}, or press again to go live anyway.`,
+    ok: false,
+  };
+}
+
+/**
  * Go live (`live`), End stream (`ended`), or back to `planned` after a slip.
- * Adds the episode if it is new. Only one episode can be live.
+ * Adds the episode if it is new. Only one episode can be live. Going live with
+ * another number than the next archive gets needs `anyNumber`. `details` are
+ * saved too, but only once it is clear that this episode is the right one.
  */
 export async function setEpisodeStatus(
   number: number,
-  status: EpisodeStatus
+  status: EpisodeStatus,
+  anyNumber = false,
+  details: EpisodeInput | null = null
 ): Promise<EpisodeResult> {
   if (!(await isAdmin())) {
     return UNAUTHORIZED;
@@ -158,8 +193,24 @@ export async function setEpisodeStatus(
 
   const next = parsedStatus.data;
   const now = new Date();
+  let keptStart: boolean | undefined;
 
   try {
+    const problem =
+      next === "live"
+        ? await findGoLiveProblem(parsedNumber.data, anyNumber)
+        : null;
+    if (problem) {
+      return problem;
+    }
+    if (details) {
+      const saved = await saveEpisode({ ...details, number });
+      if (!saved.ok) {
+        return saved;
+      }
+      ({ keptStart } = saved);
+    }
+
     // Changes wait for each other. Otherwise a double click on a new episode
     // hits the rule for one live episode before it finds its own row.
     await db.batch([
@@ -185,5 +236,5 @@ export async function setEpisodeStatus(
   }
 
   updateTag(EPISODES_TAG);
-  return { ok: true };
+  return { keptStart, ok: true };
 }

@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { withResponseHeaders } from "./config/response-headers";
+import { VOTING_ENABLED } from "./config/voting";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -25,6 +26,10 @@ const nextConfig: NextConfig = {
       permanent: false,
       source: "/livestreams",
     },
+    // Temporary for the same reason. Covers /vote and every round below it.
+    ...(VOTING_ENABLED
+      ? []
+      : [{ destination: "/", permanent: false, source: "/vote/:path*" }]),
   ],
 };
 
