@@ -1,19 +1,20 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import {
+  useActionState,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/toy-drop/button";
 import { Card } from "@/components/toy-drop/card";
 import { TextField } from "@/components/toy-drop/field";
 import { Notice } from "@/components/toy-drop/notice";
 import { type CreateRoundState, createVotingRound } from "./actions";
+import { getRoundSuggestion, type RoundSuggestion } from "./round-suggestion";
 
 const INITIAL_CREATE_ROUND_STATE: CreateRoundState = {};
-
-export interface RoundSuggestion {
-  batch: string;
-  livestreamUrl: string;
-  title: string;
-}
 
 export function CreateRoundForm({
   suggestion,
@@ -27,11 +28,19 @@ export function CreateRoundForm({
   );
   // React empties the form after every submit, back to these default values.
   const { fieldErrors } = state;
-  const values = state.values ?? suggestion;
+  // Newer than the page: OrcDev archives in another tab and comes back here.
+  const [newer, setNewer] = useState<{
+    state: CreateRoundState;
+    suggestion?: RoundSuggestion;
+  } | null>(null);
+  const values =
+    state.values ?? (newer?.state === state ? newer.suggestion : suggestion);
+  const hasTyped = useRef<boolean>(false);
   const form = useRef<HTMLFormElement>(null);
 
   // Every failed try brings a new state, also with the same mistakes.
   useEffect(() => {
+    hasTyped.current = Boolean(state.values);
     if (state.fieldErrors) {
       form.current
         ?.querySelector<HTMLElement>('[aria-invalid="true"]')
@@ -39,12 +48,41 @@ export function CreateRoundForm({
     }
   }, [state]);
 
+  /** Only asks for the suggestion, so nothing else on the page can change. */
+  const fillIn = useEffectEvent(async () => {
+    if (hasTyped.current || document.visibilityState !== "visible") {
+      return;
+    }
+    try {
+      const found = await getRoundSuggestion();
+      // Somebody may have started to type while the answer was on its way.
+      if (!hasTyped.current) {
+        setNewer({ state, suggestion: found });
+      }
+    } catch {
+      // No answer. The form stays as it is.
+    }
+  });
+
+  useEffect(() => {
+    const onReturn = () => fillIn();
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+  }, []);
+
   return (
     <Card>
       <form
         action={formAction}
         className="flex flex-col gap-6"
         noValidate
+        onInput={() => {
+          hasTyped.current = true;
+        }}
         ref={form}
       >
         <h2 className="text-2xl">Create a voting round</h2>

@@ -5,12 +5,12 @@ import { connection } from "next/server";
 import { Card } from "@/components/toy-drop/card";
 import { Page, PageHeader } from "@/components/toy-drop/page";
 import { db } from "@/db/drizzle";
-import { type SelectVotingRound, votingRounds } from "@/db/schema";
+import { votingRounds } from "@/db/schema";
 import { isAdmin } from "@/lib/admin";
 import { auth } from "@/lib/auth";
-import { getEpisodes, getNextEpisodeNumber } from "@/server/episode-queries";
 import { getRoundStatus, RoundBadge } from "../vote/round-status";
-import { CreateRoundForm, type RoundSuggestion } from "./create-round-form";
+import { CreateRoundForm } from "./create-round-form";
+import { getRoundSuggestion } from "./round-suggestion";
 import { StreamControls } from "./stream-controls";
 
 const formatDate = (date: Date) =>
@@ -18,24 +18,6 @@ const formatDate = (date: Date) =>
     dateStyle: "medium",
     timeZone: "Europe/Berlin",
   });
-
-/** Fills in the form after a stream, when its episode has no round yet. */
-async function suggestRound(
-  rounds: SelectVotingRound[]
-): Promise<RoundSuggestion | undefined> {
-  const last = (await getNextEpisodeNumber()) - 1;
-  if (last < 1 || rounds.some((round) => round.batch >= last)) {
-    return;
-  }
-  const episode = (await getEpisodes()).find((item) => item.number === last);
-
-  return {
-    batch: String(last),
-    livestreamUrl:
-      episode?.youtubeUrl ?? episode?.twitchUrl ?? episode?.xUrl ?? "",
-    title: `Episode ${last}`,
-  };
-}
 
 export async function AdminContent() {
   await connection();
@@ -53,7 +35,7 @@ export async function AdminContent() {
     .from(votingRounds)
     .orderBy(desc(votingRounds.batch))
     .limit(20);
-  const suggestion = await suggestRound(rounds);
+  const suggestion = await getRoundSuggestion();
 
   return (
     <Page>
