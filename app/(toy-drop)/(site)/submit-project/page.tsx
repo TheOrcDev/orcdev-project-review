@@ -1,5 +1,6 @@
 import { Page } from "@/components/toy-drop/page";
 import { pageMetadata } from "@/config/site-metadata";
+import { StreamInvite } from "./stream-invite";
 import { SubmitProject } from "./submit-project";
 
 export const metadata = pageMetadata({
@@ -15,7 +16,7 @@ export const metadata = pageMetadata({
 export default function SubmitProjectPage() {
   return (
     <Page>
-      <SubmitProject />
+      <SubmitProject invite={<StreamInvite />} />
     </Page>
   );
 }
