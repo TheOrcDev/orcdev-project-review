@@ -4,6 +4,10 @@ import { db } from "@/db/drizzle";
 import { accounts, sessions, users, verifications } from "@/db/schema";
 
 export const auth = betterAuth({
+  account: {
+    // A GitHub account always opens its own user, whatever its email address.
+    accountLinking: { disableImplicitLinking: true },
+  },
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: {
