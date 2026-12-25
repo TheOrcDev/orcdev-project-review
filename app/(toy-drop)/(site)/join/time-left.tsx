@@ -1,30 +1,42 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
+
+const TRY_AGAIN_MS = 5000;
 
 function format(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
   return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-/** Counts down from the server's time and reloads the page's state at zero. */
-export function TimeLeft({ seconds }: { seconds: number }) {
-  const router = useRouter();
+/** Counts down from the server's time. */
+export function TimeLeft({
+  onEnd,
+  seconds,
+}: {
+  /** Asked at zero, and again until it returns true. */
+  onEnd: () => Promise<boolean>;
+  seconds: number;
+}) {
   const [left, setLeft] = useState(seconds);
+  const end = useEffectEvent(onEnd);
 
   useEffect(() => {
-    const end = performance.now() + seconds * 1000;
-    const timer = setInterval(() => {
-      const next = Math.max(0, Math.ceil((end - performance.now()) / 1000));
-      setLeft(next);
-      if (next === 0) {
+    const endsAt = performance.now() + seconds * 1000;
+    let nextTry = endsAt;
+    const timer = setInterval(async () => {
+      const now = performance.now();
+      setLeft(Math.max(0, Math.ceil((endsAt - now) / 1000)));
+      if (now < nextTry) {
+        return;
+      }
+      nextTry = now + TRY_AGAIN_MS;
+      if (await end()) {
         clearInterval(timer);
-        router.refresh();
       }
     }, 1000);
     return () => clearInterval(timer);
-  }, [router, seconds]);
+  }, [seconds]);
 
   return (
     <p className="font-bold">

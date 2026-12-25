@@ -2,6 +2,8 @@ import { Community } from "@/components/toy-drop/landing/community";
 import { EpisodeShelf } from "@/components/toy-drop/landing/episode-shelf";
 import { Hero } from "@/components/toy-drop/landing/hero";
 import { LatestPicks } from "@/components/toy-drop/landing/latest-picks";
+import { LiveRefresh } from "@/components/toy-drop/landing/live-refresh";
+import { signalOf } from "@/components/toy-drop/landing/live-signal";
 import { getShelf, getStream } from "@/components/toy-drop/landing/queries";
 import { pageMetadata } from "@/config/site-metadata";
 
@@ -41,6 +43,7 @@ export default async function LandingPage() {
       />
       <Community />
       <EpisodeShelf episodes={shelf.episodes} record={shelf.record} />
+      {state.phase === "live" ? <LiveRefresh shown={signalOf(stream)} /> : null}
     </main>
   );
 }

@@ -1,4 +1,5 @@
-import "server-only";
+"use server";
+
 import { getHordeAdmin } from "@/server/horde-queries";
 import { secondsUntil } from "../join/seconds-until";
 
@@ -12,7 +13,7 @@ export interface HordeControls {
 }
 
 /**
- * This page is on stream, so `inDraw` never reaches it: fewer numbers, fewer
+ * Also asked by the open page. It answers only the admin. This page is on stream, so `inDraw` never reaches it: fewer numbers, fewer
  * hints about who was picked.
  */
 export async function getHordeControls(): Promise<HordeControls | null> {
