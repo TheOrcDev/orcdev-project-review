@@ -15,7 +15,7 @@ import {
   reviewedProjects,
 } from "@/db/schema";
 import { getAdmin, isAdmin } from "@/lib/admin";
-import { isMissingTable } from "@/server/pick-queries";
+import { isHordeDone, isMissingTable } from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
 const RULES_VERSION = { horde: "horde-v1", main: "equal-v1" };
@@ -88,13 +88,6 @@ function failure(error: unknown, message: string): Failure {
   };
 }
 
-/** This stream has a Horde pick that was not undone. */
-const isHordeDone = sql`EXISTS (
-  SELECT 1 FROM ${picks}
-  WHERE ${picks.kind} = 'horde'
-    AND ${picks.voidedAt} IS NULL
-    AND ${picks.archivedAt} IS NULL
-)`;
 const hasJoined = sql`EXISTS (
   SELECT 1 FROM ${hordeEntries}
   WHERE ${hordeEntries.projectId} = ${projects.id}
@@ -120,14 +113,15 @@ const closePick = (id: string | null) =>
  * Closes the secret word before a Horde draw, so everybody who was told that
  * they are in is really in. Not when nothing can be drawn anyway.
  */
-const closeWordForDraw = (seenId: string | null) =>
+const closeWordForDraw = (requestId: string, seenId: string | null) =>
   db.execute(sql`
     UPDATE ${hordeWords} SET closes_at = clock_timestamp()
     WHERE ${hordeWords.closesAt} > clock_timestamp()
       AND NOT ${isHordeDone}
       AND NOT EXISTS (
         SELECT 1 FROM ${picks}
-        WHERE ${isOpen} AND ${picks.id} IS DISTINCT FROM ${seenId}::uuid
+        WHERE ${picks.requestId} = ${requestId}::uuid
+          OR (${isOpen} AND ${picks.id} IS DISTINCT FROM ${seenId}::uuid)
       )
       AND EXISTS (SELECT 1 FROM ${projects} WHERE ${isInPool} AND ${hasJoined})
   `);
@@ -223,7 +217,7 @@ export async function startPick(
     const chosen = pickKind.parse(kind);
 
     if (chosen === "horde") {
-      await db.batch([takeLock(), closeWordForDraw(seen)]);
+      await db.batch([takeLock(), closeWordForDraw(request, seen)]);
     }
 
     for (let attempt = 0; attempt < MAX_DRAWS; attempt += 1) {
