@@ -11,6 +11,7 @@ import {
   previouslySubmittedProjects,
   projects,
   reviewedProjects,
+  verifications,
 } from "@/db/schema";
 import { getAdmin, isAdmin } from "@/lib/admin";
 import { isMissingTable } from "@/server/pick-queries";
@@ -55,6 +56,8 @@ export type StartPickResult =
       status: "picked";
     }
   | { status: "empty" }
+  | Gone
+  /** `error` can pass: keep the request id and ask again with it. */
   | Failure;
 
 export type ArchiveResult =
@@ -95,6 +98,35 @@ const closePick = (id: string) =>
     .set({ revealedAt: sql`now()` })
     .where(and(eq(picks.id, id), isOpen));
 
+/**
+ * A request that got another tab's open pick has no pick of its own. That is
+ * noted here, or a retry after a lost answer would draw a second pick once the
+ * first one is closed. The table is the sign-in library's, made for values that
+ * expire: it reads them by their exact name and deletes them when they do.
+ */
+const noteName = (requestId: string) => `pick-request:${requestId}`;
+const notedPick = (requestId: string) => sql`(
+  SELECT ${verifications.value} FROM ${verifications}
+  WHERE ${verifications.identifier} = ${noteName(requestId)}
+  LIMIT 1
+)`;
+
+const noteOpenPick = (requestId: string) =>
+  db.execute(sql`
+    INSERT INTO ${verifications} (id, identifier, value, expires_at)
+    SELECT
+      gen_random_uuid()::text,
+      ${noteName(requestId)},
+      ${picks.id}::text,
+      now() + interval '1 day'
+    FROM ${picks}
+    WHERE ${isOpen}
+      AND ${notedPick(requestId)} IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM ${picks} WHERE ${picks.requestId} = ${requestId}::uuid
+      )
+  `);
+
 /** Saves the drawn project as a pick, unless one is open or it is gone. */
 function savePick(
   requestId: string,
@@ -111,6 +143,7 @@ function savePick(
           SELECT 1 FROM ${picks}
           WHERE ${picks.requestId} = ${requestId}::uuid OR (${isOpen})
         )
+        AND ${notedPick(requestId)} IS NULL
       RETURNING id, name, description, github_repo_url, x_handle
     )
     INSERT INTO ${picks} (
@@ -136,13 +169,17 @@ function savePick(
   `);
 }
 
-const readPick = (requestId: string) =>
-  db
+/** What this request got: its own pick, the noted one, or the open one. */
+function readPick(requestId: string) {
+  const isOwn = eq(picks.requestId, requestId);
+  const isNoted = sql`coalesce(${picks.id}::text = ${notedPick(requestId)}, false)`;
+  return db
     .select()
     .from(picks)
-    .where(or(eq(picks.requestId, requestId), isOpen))
-    .orderBy(desc(eq(picks.requestId, requestId)))
+    .where(or(isOwn, isNoted, isOpen))
+    .orderBy(desc(isOwn), desc(isNoted))
     .limit(1);
+}
 
 function somePreviews(names: string[]): string[] {
   const start = randomInt(names.length || 1);
@@ -154,7 +191,8 @@ function somePreviews(names: string[]): string[] {
 
 /**
  * Draws one project. The same requestId always returns the same pick, and an
- * open pick is returned instead of drawing a second one. `seenId` is the pick
+ * open pick is returned instead of drawing a second one. If that pick has ended
+ * since, the answer is `gone`: nothing is drawn for this requestId any more. `seenId` is the pick
  * the page has already shown: it is closed first, so it cannot come back.
  */
 export async function startPick(
@@ -188,15 +226,16 @@ export async function startPick(
           ? { projectId: drawn.id, ticket, ticketsTotal: pool.length }
           : null
       );
+      const note = noteOpenPick(request);
       const read = readPick(request);
       const [pick] = seen
-        ? (await db.batch([takeLock(), closePick(seen), save, read]))[3]
-        : (await db.batch([takeLock(), save, read]))[2];
+        ? (await db.batch([takeLock(), closePick(seen), save, note, read]))[4]
+        : (await db.batch([takeLock(), save, note, read]))[3];
 
-      if (pick?.voidedAt) {
+      if (pick?.voidedAt || pick?.archivedAt) {
         return {
-          message: "That pick was undone. Press again for a new one.",
-          status: "error",
+          message: `That pick was ${pick.voidedAt ? "undone" : "already archived"}. Press again for a new one.`,
+          status: "gone",
         };
       }
       if (pick) {
@@ -207,7 +246,7 @@ export async function startPick(
               .filter((project) => project.id !== pick.projectId)
               .map((project) => project.name)
           ),
-          recovered: pick.requestId !== request,
+          recovered: pick.requestId !== request && pick.revealedAt === null,
           status: "picked",
         };
       }
