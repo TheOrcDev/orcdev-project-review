@@ -74,7 +74,7 @@ function Pitch({
       </div>
       <p
         className={cn(
-          "max-w-[36ch] md:mt-9 md:text-sm",
+          "max-w-[36ch] md:mt-9 md:text-base",
           finePrintOnPhone ? "mt-6 font-semibold text-base" : "hidden md:block"
         )}
       >
