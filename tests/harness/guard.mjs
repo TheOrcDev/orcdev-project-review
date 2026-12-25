@@ -48,6 +48,18 @@ export function validateThrowawayDatabaseUrl(rawUrl) {
     );
   }
 
+  // pg lets query parameters like ?host= or ?port= override the parsed URL host/port.
+  if (
+    parsed.search !== "" ||
+    parsed.hash !== "" ||
+    rawUrl.includes("?") ||
+    rawUrl.includes("#")
+  ) {
+    throw new Error(
+      "Refusing to run tests: TEST_DATABASE_URL must not contain a query string or hash."
+    );
+  }
+
   const host = parsed.hostname.toLowerCase();
   if (!ALLOWED_HOSTS.has(host)) {
     throw new Error(

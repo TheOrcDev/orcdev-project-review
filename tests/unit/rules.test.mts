@@ -6,6 +6,7 @@ import {
   streamLink,
 } from "@/lib/episode-rules";
 import { parseRepoUrl, projectRules } from "@/lib/project-rules";
+import { randomIndex } from "@/lib/random-index";
 import { toReturnPath } from "@/lib/return-path";
 import { addressKey } from "@/lib/submission-limit";
 import { type Episode, toStreamState } from "@/server/episode-queries";
@@ -304,5 +305,78 @@ describe("stream state transitions", () => {
       27
     );
     assert.equal(futureEnded.phase, "before");
+  });
+});
+
+describe("randomIndex helper", () => {
+  it("draws uniformly, handles edge counts, rejects invalid inputs, and re-rolls uneven top values", () => {
+    for (const [m, limit] of [
+      [2, 15.1],
+      [3, 18.4],
+      [7, 27.9],
+      [10, 33.7],
+    ] as const) {
+      const draws = 100_000;
+      const counts = new Array<number>(m).fill(0);
+      for (let i = 0; i < draws; i += 1) {
+        counts[randomIndex(m)] += 1;
+      }
+      const expected = draws / m;
+      const chiSquare = counts.reduce(
+        (sum, c) => sum + (c - expected) ** 2 / expected,
+        0
+      );
+      assert.ok(counts.every((c) => c > 0));
+      // p < 0.0001 thresholds so false positives are ~1 in 10,000 while catching any skew.
+      assert.ok(
+        chiSquare < limit,
+        `m=${m} chi2=${chiSquare.toFixed(1)} limit=${limit}`
+      );
+    }
+
+    assert.equal(randomIndex(1), 0);
+    const maxRoll = randomIndex(2 ** 32);
+    assert.ok(Number.isInteger(maxRoll) && maxRoll >= 0);
+
+    for (const bad of [
+      0,
+      -1,
+      -5,
+      2.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      2 ** 32 + 1,
+    ]) {
+      assert.throws(() => randomIndex(bad), RangeError, String(bad));
+    }
+
+    const originalGetRandomValues = crypto.getRandomValues.bind(crypto);
+    try {
+      const mockRolls = (rolls: number[]) => {
+        let used = 0;
+        crypto.getRandomValues = ((array: Uint32Array) => {
+          array[0] = rolls[used];
+          used += 1;
+          return array;
+        }) as typeof crypto.getRandomValues;
+        return () => used;
+      };
+
+      const top = 2 ** 32 - 1;
+      let countUsed = mockRolls([top, 5]);
+      assert.equal(randomIndex(3), 2);
+      assert.equal(countUsed(), 2);
+
+      countUsed = mockRolls([top]);
+      assert.equal(randomIndex(2), 1);
+      assert.equal(countUsed(), 1);
+
+      countUsed = mockRolls([2 ** 32 - 2, 0]);
+      assert.equal(randomIndex(3), 2);
+      assert.equal(countUsed(), 1);
+    } finally {
+      crypto.getRandomValues = originalGetRandomValues;
+    }
   });
 });

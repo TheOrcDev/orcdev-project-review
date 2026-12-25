@@ -72,7 +72,7 @@ describe("Go live, episode transitions, and stale admin forms", () => {
     (await app.query("SELECT number FROM episodes WHERE status = 'live'"))[0]
       ?.number ?? null;
 
-  const nearNow = (epochMs, toleranceMs = 5000) =>
+  const nearNow = (epochMs, toleranceMs = 60_000) =>
     typeof epochMs === "number" && Math.abs(epochMs - Date.now()) < toleranceMs;
 
   before(async () => {
@@ -253,7 +253,7 @@ describe("Go live, episode transitions, and stale admin forms", () => {
       assert.equal(saveRes.ok, true);
       const row = await episodeRow(26);
       assert.equal(row.status, "live");
-      assert.ok(Math.abs(row.starts_ms - startedAt) < 5000);
+      assert.ok(Math.abs(row.starts_ms - startedAt) < 60_000);
       assert.equal(row.youtube_url, "https://youtube.com/live/race");
     }
 

@@ -209,11 +209,12 @@ export async function createSuiteApp(suiteName, { extraEnv = {} } = {}) {
         throw new Error(`Server Action "${name}" not found in build manifest.`);
       }
       const form = new FormData();
-      // Matches React's useActionState wire format: arg 0 is previous state, arg 1 is FormData.
-      form.append("0", JSON.stringify({}));
+      // Matches React 19.3 Flight FormData encoding: referenced _1_<field> entries
+      // must precede root arg list "0" ([$prevState, "$K1"]) for streaming decode.
       for (const [key, value] of Object.entries(fields)) {
-        form.append(`1_${key}`, String(value));
+        form.append(`_1_${key}`, String(value));
       }
+      form.append("0", JSON.stringify([{}, "$K1"]));
       const res = await fetch(`${baseUrl}${routePath}`, {
         body: form,
         headers: {

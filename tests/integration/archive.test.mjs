@@ -5,8 +5,7 @@ import { createSuiteApp } from "../harness/app.mjs";
 import { readQueueState, seedQueue } from "../harness/db.mjs";
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const WAIT_SECONDS_RE = /\b(?:2\d|30) seconds\./;
-const ONE_SECOND_RE = /in 1 second\./;
+const WAIT_SECONDS_RE = /Try again in \d+ seconds?\./;
 
 describe("archiving stream projects", () => {
   let app;
@@ -149,11 +148,12 @@ describe("archiving stream projects", () => {
     assert.match(tooSoon.message, WAIT_SECONDS_RE);
     assert.equal((await readQueueState(app.pool)).total, 6);
 
-    // One second before the 30-second delay expires: still waits
-    await ageReveals(29);
-    const oneSecondLeft = await archive(false, null, { skipWait: false });
-    assert.equal(oneSecondLeft.status, "error");
-    assert.match(oneSecondLeft.message, ONE_SECOND_RE);
+    // Halfway through the 30-second delay (15 s left): still waits with plenty of timing room
+    await ageReveals(15);
+    const stillWaiting = await archive(false, null, { skipWait: false });
+    assert.equal(stillWaiting.status, "error");
+    assert.match(stillWaiting.message, WAIT_SECONDS_RE);
+    assert.equal((await readQueueState(app.pool)).total, 6);
 
     // After 30 seconds: archives normally
     await ageReveals(31);

@@ -22,7 +22,11 @@ import path from "node:path";
 import pg from "pg";
 import { getSchemaSql, REPO_ROOT, resetBaseDatabase } from "./db.mjs";
 import { appEnvFor } from "./env.mjs";
-import { ALLOWED_DB_PREFIX, validateThrowawayDatabaseUrl } from "./guard.mjs";
+import {
+  ALLOWED_DB_PREFIX,
+  assertThrowawayConnection,
+  validateThrowawayDatabaseUrl,
+} from "./guard.mjs";
 import { startSqlProxy } from "./proxy.mjs";
 
 const args = process.argv.slice(2);
@@ -116,6 +120,7 @@ async function waitForPostgres(pgUrl) {
     try {
       // Sequential readiness polling while throwaway Postgres boots.
       await client.connect();
+      await assertThrowawayConnection(client);
       await client.query("SELECT 1");
       await client.end();
       return;

@@ -39,6 +39,11 @@ describe("throwaway database guard", () => {
       "postgres://postgres:test@127.0.0.1:5432/toydrop",
       "postgres://postgres:test@127.0.0.1:5432/toydrop_prod",
       "postgres://postgres:test@127.0.0.1:5432/",
+      "postgres://postgres:test@127.0.0.1:5432/toydrop_test?host=db.example.com",
+      "postgres://postgres:test@127.0.0.1:5432/toydrop_test?port=9999",
+      "postgres://postgres:test@127.0.0.1:5432/toydrop_test?sslmode=require",
+      "postgres://postgres:test@127.0.0.1:5432/toydrop_test?",
+      "postgres://postgres:test@127.0.0.1:5432/toydrop_test#x",
       "postgres://postgres:test@127.0.0.1:5432/toydrop_test?options=endpoint%3Dneon.tech",
     ];
 

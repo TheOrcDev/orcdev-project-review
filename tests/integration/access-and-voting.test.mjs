@@ -8,6 +8,23 @@ const ADMIN_ONLY_RE = /Only the admin/;
 const GITHUB_AUTH_URL_RE = /^https:\/\/github\.com\/login\/oauth\/authorize/;
 const VOTE_LINK_RE = /href="\/vote\b/;
 
+// Every exported Server Action in the app must be listed here so a newly added
+// action fails CI until its access control is reviewed and tested.
+const EXPECTED_SERVER_ACTIONS = [
+  "archiveStreamProjects",
+  "createProject",
+  "createVotingRound",
+  "getLiveEpisode",
+  "getOpenPick",
+  "getPool",
+  "getRecord",
+  "markRevealed",
+  "saveEpisode",
+  "setEpisodeStatus",
+  "startPick",
+  "voidPick",
+];
+
 function assertRedirectOrStreamRedirect(res, html, targetPath, label) {
   const headerLoc = res.headers.get("location");
   if (res.status >= 300 && res.status < 400 && headerLoc === targetPath) {
@@ -123,9 +140,11 @@ describe("admin access control, security headers, and hidden voting", () => {
     );
   });
 
-  it("refuses every admin server action for non-admins and omits unused actions from the build", async () => {
-    assert.equal(app.actionNames.includes("getProjects"), false);
-    assert.equal(app.actionNames.includes("getBatchCount"), false);
+  it("refuses every admin server action for non-admins and allows only reviewed actions in the build", async () => {
+    const exportedActions = app.actionNames
+      .filter((name) => !name.startsWith("$$RSC"))
+      .sort();
+    assert.deepEqual(exportedActions, EXPECTED_SERVER_ACTIONS);
 
     const beforeState = await readQueueState(app.pool);
 

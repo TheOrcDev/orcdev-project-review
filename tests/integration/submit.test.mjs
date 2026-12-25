@@ -134,11 +134,14 @@ describe("project submissions, duplicates, rate limits, and records", () => {
       true
     );
 
-    // Same repo under different URL spellings
+    // Same repo under different URL spellings (including repeated .git suffixes)
     for (const url of [
       "https://github.com/toy-drop-sample/neat",
       "GITHUB.com/Toy-Drop-Sample/NEAT/",
       "http://github.com/toy-drop-sample/neat.git",
+      "https://github.com/toy-drop-sample/neat.git.git",
+      "https://github.com/toy-drop-sample/NEAT.GIT.git.git/",
+      "https://github.com/toy-drop-sample/neat.git.git/tree/main",
       "https://github.com/toy-drop-sample/neat/tree/main",
       "https://www.github.com/toy-drop-sample/neat?tab=readme",
       "https://github.com/toy-drop-sample/neat#top",
@@ -150,9 +153,52 @@ describe("project submissions, duplicates, rate limits, and records", () => {
       );
     }
 
-    // Same name differing only in case or invisible padding
+    // Repo consisting only of .git suffixes is rejected
     assert.equal(
-      isDuplicate(await submit([makeProject(10, { name: "NEAT tool" })])),
+      (
+        await submit([
+          makeProject(91, {
+            githubRepoUrl: "https://github.com/toy-drop-sample/.git.git",
+          }),
+        ])
+      ).ok,
+      false
+    );
+
+    // Same name differing only in case, spacing, joiners, or emoji variation selectors
+    for (const variant of [
+      "NEAT tool",
+      "Neat\u200D Tool",
+      "Neat \u200D Tool",
+      "\u200CNeat Tool \u200D",
+    ]) {
+      assert.equal(
+        isDuplicate(await submit([makeProject(10, { name: variant })])),
+        true,
+        JSON.stringify(variant)
+      );
+    }
+
+    assert.equal(
+      (
+        await submit([
+          makeProject(92, {
+            githubRepoUrl: "https://github.com/toy-drop-sample/heart-a",
+            name: "❤️ tools",
+          }),
+        ])
+      ).ok,
+      true
+    );
+    assert.equal(
+      isDuplicate(
+        await submit([
+          makeProject(93, {
+            githubRepoUrl: "https://github.com/toy-drop-sample/heart-b",
+            name: "❤ tools",
+          }),
+        ])
+      ),
       true
     );
 
@@ -161,6 +207,7 @@ describe("project submissions, duplicates, rate limits, and records", () => {
       "github.com/toy-drop-sample/legacy-app",
       "https://www.github.com/toy-drop-sample/legacy-app/",
       "https://github.com/toy-drop-sample/legacy-app.git",
+      "https://github.com/toy-drop-sample/legacy-app.git.git",
       "https://github.com/toy-drop-sample/legacy-app/tree/main",
       "https://www.github.com/toy-drop-sample/legacy-app?tab=readme",
       "https://github.com/toy-drop-sample/legacy-app#top",

@@ -423,7 +423,7 @@ describe("picks lifecycle, concurrency, retry, and fairness", () => {
         sum + (count - expectedPerBucket) ** 2 / expectedPerBucket,
       0
     );
-    // df=4, p < 0.0001 at 23.5: effectively zero false positives while catching any bias.
+    // df=4, p < 0.0001 at 23.5 (~1 in 10,000 false-positive rate) while catching any real bias.
     assert.ok(
       chiSquare < 23.5,
       `Expected uniform draws (chi2=${chiSquare.toFixed(1)}, tally=${JSON.stringify([...tally])})`
