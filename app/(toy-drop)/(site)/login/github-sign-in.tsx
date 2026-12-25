@@ -1,10 +1,11 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Button, type ButtonProps } from "@/components/toy-drop/button";
 import { Notice } from "@/components/toy-drop/notice";
 import { signIn } from "@/lib/auth-client";
+import { signInPageElsewhere } from "@/lib/other-address";
 
 export function GitHubSignInButton(props: ButtonProps) {
   return (
@@ -22,6 +23,8 @@ export function GitHubSignInButton(props: ButtonProps) {
   );
 }
 
+const noChanges = () => () => undefined;
+
 export function GitHubSignIn() {
   const query = useSearchParams();
   const callbackURL = query.get("callbackURL") ?? undefined;
@@ -29,7 +32,17 @@ export function GitHubSignIn() {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  const elsewhere = useSyncExternalStore(
+    noChanges,
+    () => signInPageElsewhere(callbackURL),
+    () => null
+  );
+
   async function handleSignIn() {
+    if (elsewhere) {
+      location.assign(elsewhere);
+      return;
+    }
     setBusy(true);
     setFailed(false);
     try {
@@ -54,6 +67,12 @@ export function GitHubSignIn() {
         </Notice>
       ) : null}
       <GitHubSignInButton busy={busy} onClick={handleSignIn} />
+      {elsewhere ? (
+        <p>
+          Sign-in opens on {new URL(elsewhere).host}, and you stay there
+          afterwards.
+        </p>
+      ) : null}
       {failed ? (
         <Notice tone="error">
           GitHub sign-in did not start. Check your connection and try again.
