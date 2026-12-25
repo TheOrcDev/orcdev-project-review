@@ -3,8 +3,13 @@
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { askForPick } from "@/lib/ask-for-pick";
-import { getOpenPick, markRevealed, type Pick, voidPick } from "@/server/picks";
+import {
+  getOpenPick,
+  markRevealed,
+  type Pick,
+  startPick,
+  voidPick,
+} from "@/server/picks";
 import { ArchiveProjects } from "./archive-projects";
 import { ProjectCard } from "./project-card";
 import { Button } from "./ui/8bit/button";
@@ -92,7 +97,6 @@ export function PickProject({
   const [notice, setNotice] = useState<Notice | null>(null);
   // Kept after a lost answer, so trying again returns the same pick.
   const requestId = useRef<string | null>(null);
-  const askedAt = useRef(0);
   const isPicking = isAsking || rolling !== null;
   const isBusy = isPicking || isSaving;
   // A pick stays hidden until its animation is over.
@@ -161,10 +165,6 @@ export function PickProject({
     setIsAsking(true);
     setIsConfirmingDiscard(false);
     setNotice(null);
-    const isAgain = requestId.current !== null;
-    if (!isAgain) {
-      askedAt.current = Date.now();
-    }
     requestId.current ??= crypto.randomUUID();
     const slow = setTimeout(
       () => setNotice({ text: "Still waiting for the server..." }),
@@ -172,11 +172,13 @@ export function PickProject({
     );
 
     try {
-      const result = await askForPick(
-        requestId.current,
-        card?.pick.id ?? null,
-        isAgain ? askedAt.current : null
-      );
+      const result = await startPick(requestId.current, card?.pick.id ?? null);
+      if (result.status === "error" || result.status === "unauthorized") {
+        // No answer about the pick yet. A new request could draw a second one.
+        setIsRetry(true);
+        setNotice(toNotice(result));
+        return;
+      }
       requestId.current = null;
       setIsRetry(false);
       setNotice(null);
