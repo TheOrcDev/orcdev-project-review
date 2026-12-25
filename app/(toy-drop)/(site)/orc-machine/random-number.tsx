@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/toy-drop/button";
 import { TextField } from "@/components/toy-drop/field";
+import { randomIndex } from "@/lib/random-index";
 
 /** For picks outside the box, for example from a numbered list. */
 export function RandomNumber() {
@@ -9,7 +10,7 @@ export function RandomNumber() {
 
   function draw(event: FormEvent) {
     event.preventDefault();
-    setNumber(Math.floor(Math.random() * Number(highest)) + 1);
+    setNumber(randomIndex(Number(highest)) + 1);
   }
 
   return (
