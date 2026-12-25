@@ -32,7 +32,9 @@ export default async function LandingPage() {
       />
       <Community />
       <EpisodeShelf episodes={shelf.episodes} record={shelf.record} />
-      {state.phase === "live" ? <LiveRefresh shown={signalOf(stream)} /> : null}
+      {state.phase === "live" || stream.expectedAt ? (
+        <LiveRefresh expectedAt={stream.expectedAt} shown={signalOf(stream)} />
+      ) : null}
     </main>
   );
 }
