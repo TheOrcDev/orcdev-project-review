@@ -13,6 +13,8 @@ import {
   votingRounds,
 } from "@/db/schema";
 import { auth } from "@/lib/auth";
+import { getEpisodes } from "@/server/episode-queries";
+import { streamLinks } from "../../episodes/recordings";
 import { getRoundStatus, RoundBadge } from "../round-status";
 import { type VoteProject, VoteProjects } from "./vote-projects";
 
@@ -88,6 +90,24 @@ function statusText(round: SelectVotingRound, projects: VoteProject[]): string {
   return `Voting closed. ${total} ${total === 1 ? "vote" : "votes"} in total`;
 }
 
+/**
+ * The episode's own link comes first, so a video that is added or corrected in
+ * admin shows here too. The link saved with the round is for older rounds.
+ */
+async function getStreamLink({
+  batch,
+  livestreamUrl,
+}: SelectVotingRound): Promise<{ text: string; url: string } | null> {
+  const episodes = await getEpisodes().catch(() => []);
+  // The links of a planned stream are a draft, not for visitors yet.
+  const episode = episodes.find(
+    ({ number, status }) => number === batch && status !== "planned"
+  );
+  const url = (episode && streamLinks(episode).at(0)?.url) ?? livestreamUrl;
+  const text = episode?.status === "live" ? "Watch live" : "Watch the replay";
+  return url ? { text, url } : null;
+}
+
 export async function VoteBatchContent({ batch: batchStr }: { batch: string }) {
   await connection();
   const batch = Number.parseInt(batchStr, 10);
@@ -101,6 +121,7 @@ export async function VoteBatchContent({ batch: batchStr }: { batch: string }) {
   }
 
   const { projects, round } = data;
+  const stream = await getStreamLink(round);
 
   // Check if current user already voted in this round + admin check
   let existingVoteProjectId: string | null = null;
@@ -139,9 +160,7 @@ export async function VoteBatchContent({ batch: batchStr }: { batch: string }) {
           <RoundBadge status={getRoundStatus(round)}>
             {statusText(round, projects)}
           </RoundBadge>
-          {round.livestreamUrl ? (
-            <TextLink href={round.livestreamUrl}>Watch the replay</TextLink>
-          ) : null}
+          {stream ? <TextLink href={stream.url}>{stream.text}</TextLink> : null}
         </div>
       </PageHeader>
 
