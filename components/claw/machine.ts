@@ -1,5 +1,6 @@
 /** Joins the show, the picture and the sound, and drives them every frame. */
 import { buttonState } from "./button-state";
+import type { OpenPicture, Picture } from "./picture";
 import type { Pace, Room, SoundSet } from "./settings";
 import {
   type AskForWinner,
@@ -12,7 +13,6 @@ import {
   type ShowState,
 } from "./show";
 import { Sound } from "./sound";
-import type { Stage } from "./stage";
 import type { ClawToy, ClawWinner } from "./types";
 
 export interface MachineSettings {
@@ -104,13 +104,15 @@ export class Machine {
   readonly #handlers: Handlers;
   #isClosed: boolean;
   #isOnScreen = true;
+  /** A picture is loading. A second one would load the same files again. */
+  #isOpening: boolean;
   #isSkippedFrame: boolean;
   #lastFrame = 0;
   readonly #listeners = new AbortController();
-  #LoadedStage: typeof Stage | null = null;
   /** When the 3D was lost, or 0. */
   #lostAt = 0;
   readonly #observers: { disconnect: () => void }[] = [];
+  #openPicture: OpenPicture | null = null;
   #picks = 0;
   /** Shown as soon as the picture is there. */
   #early: ClawWinner | null = null;
@@ -121,7 +123,7 @@ export class Machine {
   readonly #show: Show;
   #slowFrames = 0;
   readonly #sound = new Sound();
-  #stage: Stage | null = null;
+  #stage: Picture | null = null;
   #view: MachineView;
 
   constructor(
@@ -131,6 +133,7 @@ export class Machine {
     handlers: Handlers
   ) {
     this.#isClosed = false;
+    this.#isOpening = false;
     this.#isSkippedFrame = false;
     this.#elements = elements;
     this.#room = room;
@@ -271,7 +274,7 @@ export class Machine {
         break;
       case "present":
         this.#stage?.setWinner(event.winner.id);
-        this.#stage?.reveal(true);
+        this.#stage?.reveal(true, event.winner);
         this.#handlers.onPresent(event.winner);
         break;
       case "empty":
@@ -299,7 +302,7 @@ export class Machine {
     } else {
       this.#goodPicks += 1;
     }
-    this.#stage?.reveal(this.#isCalm);
+    this.#stage?.reveal(this.#isCalm, winner);
     this.#sound.win(this.#isCalm);
     this.#restTimer = setTimeout(() => this.#sound.rest(), REST_AFTER_MS);
     this.#handlers.onReveal(winner);
@@ -356,11 +359,17 @@ export class Machine {
 
   /** The 3D code is a download of its own, so it only loads on this page. */
   async #load() {
-    const timer = setTimeout(() => this.#goPlain(), LOAD_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      // It may still come, and then it is shown between two picks.
+      this.#lostAt = performance.now();
+      this.#goPlain();
+    }, LOAD_TIMEOUT_MS);
     try {
-      const { Stage: LoadedStage } = await import("./stage");
+      const { pictureOf } = await import("./stage");
+      const openPicture = pictureOf(this.#room);
+      this.#openPicture = openPicture;
       if (!this.#isClosed && this.#view.picture === "loading") {
-        this.#openPicture(LoadedStage);
+        await this.#showPicture(openPicture);
       }
     } catch {
       this.#goPlain();
@@ -370,8 +379,8 @@ export class Machine {
     this.#sound.prepare();
   }
 
-  #openPicture(LoadedStage: typeof Stage) {
-    this.#LoadedStage = LoadedStage;
+  /** Loading can take a while. Until then nothing about the machine changes. */
+  async #showPicture(openPicture: OpenPicture) {
     const { picture, root } = this.#elements;
     const canvas = document.createElement("canvas");
     canvas.ariaHidden = "true";
@@ -389,15 +398,43 @@ export class Machine {
     const isSmallTouch =
       matchMedia("(pointer: coarse)").matches &&
       Math.min(screen.width, screen.height) < 600;
-    const stage = new LoadedStage(canvas, {
-      fonts: { display, text: style.fontFamily },
-      isLite: isSmallTouch || picture.clientWidth < 560,
-      room: this.#room,
-      toys: this.#settings.pool,
-    });
+    let stage: Picture;
+    this.#isOpening = true;
+    try {
+      stage = await openPicture(canvas, {
+        fonts: { display, text: style.fontFamily },
+        isLite: isSmallTouch || picture.clientWidth < 560,
+        toys: this.#settings.pool,
+      });
+    } catch (error) {
+      // Too late to matter: the page goes on without this one already.
+      if (this.#canvas !== canvas) {
+        return;
+      }
+      throw error;
+    } finally {
+      this.#isOpening = false;
+    }
+    // The page was closed, or it went on without 3D.
+    if (this.#canvas !== canvas) {
+      stage.dispose();
+      return;
+    }
+    // A pick without 3D is on its way: the picture comes back after it.
+    if (this.#show.state === "running") {
+      this.#lostAt = performance.now();
+      this.#dropPicture();
+      stage.dispose();
+      return;
+    }
     this.#stage = stage;
     this.#label();
     this.#resize();
+    const { state, winner } = this.#show;
+    if (state === "reveal" && winner) {
+      stage.setWinner(winner.id);
+      stage.reveal(true, winner);
+    }
     this.#change({ picture: "3d" });
     this.#showEarly();
     // Text in the picture is drawn again once the font is there.
@@ -417,26 +454,23 @@ export class Machine {
   }
 
   /** Sleep or a driver reset takes the 3D away. It returns between two picks. */
-  #comeBack(now: number) {
-    const { state, winner } = this.#show;
+  async #comeBack(now: number) {
+    const openPicture = this.#openPicture;
     const isDue = this.#lostAt > 0 && now > this.#lostAt + COME_BACK_MS;
-    if (!(isDue && this.#LoadedStage) || state === "running") {
+    const isBusy = this.#isOpening || this.#show.state === "running";
+    if (!(isDue && openPicture) || isBusy) {
       return;
     }
     this.#comeBacks += 1;
     this.#lostAt = 0;
-    try {
-      this.#openPicture(this.#LoadedStage);
-      if (state === "reveal" && winner) {
-        this.#stage?.setWinner(winner.id);
-        this.#stage?.reveal(true);
-      }
-    } catch {
-      this.#lostAt = now;
-      this.#goPlain();
-    }
     if (this.#comeBacks >= MAX_COME_BACKS) {
-      this.#LoadedStage = null;
+      this.#openPicture = null;
+    }
+    try {
+      await this.#showPicture(openPicture);
+    } catch {
+      this.#lostAt = performance.now();
+      this.#goPlain();
     }
   }
 
@@ -461,6 +495,8 @@ export class Machine {
       this.#stage?.resize(clientWidth, clientHeight);
       this.#stage?.cutCamera();
       this.setCard(this.#card);
+      // A new size empties the canvas: draw at once, or it blinks.
+      this.#stage?.frame(0.001, this.#show, this.#isCalm);
     }
   }
 
@@ -503,7 +539,8 @@ export class Machine {
       if (this.#show.state === "running") {
         this.skip();
       } else {
-        this.dismiss();
+        // Not `dismiss`: a card that waits for the picture still has to come.
+        this.#show.dismiss();
       }
     } else if (
       event.key.toLowerCase() === "m" &&
@@ -538,14 +575,15 @@ export class Machine {
     const isMoving = MOVING.includes(this.#show.beat);
     this.#sound.motor(stage && isMoving ? stage.speed : 0);
     if (stage) {
+      // Before the frame: another size empties the canvas.
+      this.#keepUp(stage, gap, isRunning);
       stage.frame(delta, this.#show, this.#isCalm);
       this.#playKnock(stage);
       this.#placeButton(stage);
-      this.#keepUp(stage, gap, isRunning);
     }
   }
 
-  #playKnock({ pile }: Stage) {
+  #playKnock({ pile }: Picture) {
     if (pile.knock > 0.004) {
       this.#sound.knock((pile.knock / pile.radius) * 4);
       pile.knock = 0;
@@ -553,7 +591,7 @@ export class Machine {
   }
 
   /** The real button follows the drawn one. */
-  #placeButton(stage: Stage) {
+  #placeButton(stage: Picture) {
     const { height, left, top, width } = stage.buttonBox();
     const { style } = this.#elements.button;
     style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
@@ -562,7 +600,7 @@ export class Machine {
   }
 
   /** Lowers the quality when the computer cannot keep up with a pick. */
-  #keepUp(stage: Stage, gap: number, isRunning: boolean) {
+  #keepUp(stage: Picture, gap: number, isRunning: boolean) {
     const isSlow = isRunning && gap > 24;
     this.#slowFrames = Math.max(0, this.#slowFrames + (isSlow ? 1 : -0.5));
     if (this.#slowFrames > 25) {

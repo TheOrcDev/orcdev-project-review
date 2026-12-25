@@ -31,14 +31,10 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { DrawnText } from "./drawn-text";
 import { LOOK } from "./look";
 import { orcGeometry } from "./orc-geometry";
+import type { Fonts } from "./picture";
 import { BOX, CHUTE, type Heap } from "./pile";
 
 type Point = readonly [x: number, y: number, z: number];
-
-export interface Fonts {
-  display: string;
-  text: string;
-}
 
 const QUARTER = Math.PI / 2;
 const TURN = Math.PI * 2;

@@ -34,10 +34,10 @@ import {
   buildPlinth,
   buildWinner,
   CONFETTI,
-  type Fonts,
   joinParts,
 } from "./machine-parts";
 import { orcGeometry } from "./orc-geometry";
+import type { OpenPicture, Picture, PictureOptions } from "./picture";
 import { BOX, CHUTE, Pile } from "./pile";
 import type { Room } from "./settings";
 import type { Beat, Show } from "./show";
@@ -93,12 +93,8 @@ const LAYOUTS: Record<Room, Layout> = {
   },
 };
 
-export interface StageOptions {
-  fonts: Fonts;
-  /** Small screens: fewer toys, no moving shadows, fewer pixels. */
-  isLite: boolean;
+interface StageOptions extends PictureOptions {
   room: Room;
-  toys: readonly ClawToy[];
 }
 
 interface Paper {
@@ -130,7 +126,7 @@ function disposeAll(scene: Scene) {
   });
 }
 
-export class Stage {
+class Stage implements Picture {
   readonly button: { isHovered: boolean; isPressed: boolean };
   /** How fast the claw really moves, for the motor's sound. */
   speed = 0;
@@ -1022,3 +1018,8 @@ export class Stage {
     }
   }
 }
+
+export const pictureOf =
+  (room: Room): OpenPicture =>
+  (canvas, options) =>
+    new Stage(canvas, { ...options, room });
