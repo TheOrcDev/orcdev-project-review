@@ -2,3 +2,136 @@
 @import "tailwindcss" source(none);
 @source ".";
 @source "../../components/toy-drop";
+
+/* The Toy Drop palette is the whole palette: Tailwind's own colours are off. */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-ink: #17211b;
+  --color-box: #ffc61a;
+  --color-studio: #f3f8fb;
+  --color-sky: #2fa8f0;
+  --color-sky-light: #6fc3f7;
+  --color-leaf: #58b531;
+  --color-leaf-light: #8fd46a;
+  --color-coral: #ff8f6b;
+  --color-red: #dd1f1c;
+  --color-red-dark: #a81210;
+  --color-wood: #a9680f;
+  --font-sans: var(--font-onest), system-ui, sans-serif;
+  --font-display: var(--font-bagel), system-ui, sans-serif;
+  --shadow-toy: 0 2px 0 #0002, 0 18px 30px -14px #17211b55;
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-box);
+  }
+
+  body {
+    overflow-x: clip;
+    font: 500 1.125rem / 1.5 var(--font-sans);
+    overflow-wrap: break-word;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    @apply text-balance;
+  }
+
+  /* A project name can be one long word. It must never widen a phone page. */
+  p,
+  h1,
+  h2,
+  h3,
+  h4 {
+    overflow-wrap: anywhere;
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    /* Every tone sets --focus, so the ring shows on dark surfaces too. */
+    outline: 4px solid var(--focus, var(--color-ink));
+    outline-offset: 3px;
+    border-radius: 0.5rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+}
+
+@layer components {
+  /* A moulded button: it sits proud of the page and sinks when pressed. */
+  .toy-button {
+    --lift: 6px;
+    --edge: #8c0c0a;
+    overflow-wrap: break-word;
+    box-shadow:
+      inset 0 2px 0 #ffffff80,
+      inset 0 -4px 8px #0000002b,
+      0 var(--lift) 0 var(--edge),
+      0 calc(var(--lift) + 7px) 16px #17211b40;
+    transition:
+      translate 0.12s,
+      box-shadow 0.12s;
+  }
+
+  .toy-button:is(:disabled, [aria-disabled="true"]) {
+    --lift: 2px;
+    opacity: 0.65;
+  }
+
+  .toy-button:not(:disabled, [aria-disabled="true"]):hover {
+    --lift: 4px;
+    translate: 0 2px;
+  }
+
+  .toy-button:not(:disabled, [aria-disabled="true"]):active {
+    --lift: 1px;
+    translate: 0 5px;
+  }
+
+  /* The clear plastic bubble on a toy's card. */
+  .toy-blister {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(#ffffffb8, #ffffff55);
+    border-radius: 5.5rem 5.5rem 1.375rem 1.375rem;
+    box-shadow:
+      inset 0 0 0 2px #fff,
+      inset 0 0 26px #fff,
+      inset -10px -14px 24px #17211b22,
+      0 8px 14px #17211b26;
+  }
+
+  .toy-blister::after {
+    position: absolute;
+    inset: 14px auto 26px 15px;
+    width: 15px;
+    content: "";
+    background: linear-gradient(#fff, #fff3);
+    border-radius: 12px;
+  }
+
+  .toy-menu::backdrop {
+    background: #17211b99;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .toy-button {
+      transition: none;
+    }
+  }
+}
