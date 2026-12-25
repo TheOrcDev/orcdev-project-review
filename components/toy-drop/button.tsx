@@ -24,14 +24,23 @@ const buttonVariants = cva(
   }
 );
 
-export interface ButtonProps
-  extends ComponentProps<"button">,
-    VariantProps<typeof buttonVariants> {
-  /** Put the look on the child instead, for example a Link. */
-  asChild?: boolean;
-  /** Shows a spinner and ignores presses, but keeps keyboard focus. */
-  busy?: boolean;
-}
+export type ButtonProps = ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> &
+  (
+    | {
+        asChild?: false;
+        /** Shows a spinner and ignores presses, but keeps keyboard focus. */
+        busy?: boolean;
+      }
+    | {
+        /** Put the look on the child instead, for example a Link. */
+        asChild: true;
+        /** Only for a real button. */
+        busy?: never;
+        /** Belongs on the child. */
+        type?: never;
+      }
+  );
 
 export function Button({
   asChild = false,

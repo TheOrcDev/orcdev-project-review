@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Button } from "@/components/toy-drop/button";
 import { Page, PageHeader } from "@/components/toy-drop/page";
 
-export default function ToyDropError({ reset }: { reset: () => void }) {
+/** `retry` loads the page again. `reset` would only show the same failure. */
+export default function ToyDropError({ retry }: { retry: () => void }) {
   return (
     <Page>
       <PageHeader
@@ -12,7 +13,7 @@ export default function ToyDropError({ reset }: { reset: () => void }) {
         title="That one slipped out of the claw."
       />
       <div className="flex flex-wrap gap-4">
-        <Button onClick={reset}>Try again</Button>
+        <Button onClick={retry}>Try again</Button>
         <Button asChild variant="secondary">
           <Link href="/">Front page</Link>
         </Button>
