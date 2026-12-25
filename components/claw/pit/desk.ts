@@ -13,7 +13,7 @@ import {
 } from "three";
 import type { Fonts } from "../picture";
 import { type Pose, SCENE } from "./scene-data";
-import { addGrade } from "./shaders";
+import { addGlowGrade, addGrade } from "./shaders";
 
 function paper(width: number, height: number) {
   const canvas = document.createElement("canvas");
@@ -88,7 +88,7 @@ export class Desk {
       toneMapped: false,
       transparent: true,
     });
-    glow.onBeforeCompile = addGrade;
+    glow.onBeforeCompile = addGlowGrade;
     const lights = new Mesh(new PlaneGeometry(...size), glow);
     lights.rotation.x = -Math.PI / 2;
     lights.position.y = 0.0025;
