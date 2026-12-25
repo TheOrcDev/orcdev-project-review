@@ -16,7 +16,7 @@ import {
 } from "@/db/schema";
 import { getAdmin, isAdmin } from "@/lib/admin";
 import { getStreamState } from "@/server/episode-queries";
-import { isMissingTable } from "@/server/pick-queries";
+import { isMissingTable, PUBLIC_DELAY } from "@/server/pick-queries";
 
 const PROJECTS_TAG = "projects";
 const RULES_VERSION = "equal-v1";
@@ -424,6 +424,7 @@ export async function archiveStreamProjects(
         open_picks: number;
         picked: number;
         queued: number;
+        wait_seconds: number | null;
       }>(sql`
         WITH picked AS (
           SELECT ${projects.id} AS id FROM ${projects}
@@ -436,6 +437,13 @@ export async function archiveStreamProjects(
         ),
         state AS (
           SELECT
+            -- Archived projects are on the public pages at once. So this waits
+            -- until stream viewers have seen the last pick too.
+            (
+              SELECT ceil(extract(epoch FROM max(${picks.revealedAt}) + ${PUBLIC_DELAY} - now()))::int
+              FROM ${picks}
+              WHERE ${picks.voidedAt} IS NULL AND ${picks.archivedAt} IS NULL
+            ) AS wait_seconds,
             (SELECT count(*)::int FROM ${picks} WHERE ${isOpen}) AS open_picks,
             (SELECT count(*)::int FROM picked) AS picked,
             (SELECT count(*)::int FROM ${projects}) AS queued,
@@ -445,6 +453,7 @@ export async function archiveStreamProjects(
         ready AS (
           SELECT next_episode FROM state
           WHERE open_picks = 0
+            AND coalesce(wait_seconds, 0) <= 0
             AND queued > 0
             AND (picked > 0 OR ${allowNoPicks === true}::boolean)
             AND (live_episode IS NULL OR live_episode = ${duringEpisode}::int)
@@ -490,6 +499,7 @@ export async function archiveStreamProjects(
           DELETE FROM ${projects} WHERE EXISTS (SELECT 1 FROM ready)
         )
         SELECT
+          wait_seconds,
           open_picks,
           picked,
           queued,
@@ -504,6 +514,13 @@ export async function archiveStreamProjects(
 
     if (result.open_picks > 0) {
       return { status: "open_pick" };
+    }
+    if (result.wait_seconds !== null && result.wait_seconds > 0) {
+      const { wait_seconds: seconds } = result;
+      return {
+        message: `Stream viewers see the last pick a little later. Nothing was archived yet. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`,
+        status: "error",
+      };
     }
     if (result.queued === 0) {
       return { status: "empty" };
