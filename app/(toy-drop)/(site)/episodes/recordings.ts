@@ -1,13 +1,13 @@
 import type { Episode as StreamEpisode } from "@/server/episode-queries";
 
 export interface Recording {
-  /** Like "3rd March 2026". */
-  date: string;
+  /** Like "3rd March 2026". Null for an old video added without a date. */
+  date: string | null;
+  episode: number;
   url: string;
 }
 
 const VIDEO_ID_RE = /(?:\/live\/|[?&]v=|youtu\.be\/)([\w-]+)/;
-const ORDINAL_RE = /^(\d+)\w+/;
 /** Late streams end after midnight in UTC, so the day is OrcDev's. */
 const HOME_TIME_ZONE = "Europe/Berlin";
 
@@ -22,35 +22,36 @@ export function streamLinks(
   ].flatMap(({ name, url }) => (url ? [{ name, url }] : []));
 }
 
-/** Adds stored recordings to the hand-edited list, each video once. */
+/**
+ * Adds stored YouTube videos to the hand-edited list, each one once. Twitch and
+ * X links stay out: they often lead to a channel and not to one recording.
+ */
 export function mergeRecordings(
   byHand: Recording[],
   stored: StreamEpisode[]
 ): Recording[] {
   const known = new Set(byHand.map(({ url }) => videoId(url)));
   const added: Recording[] = [];
-  for (const { startsAt, status, youtubeUrl } of stored) {
-    if (status !== "ended" || !startsAt || !youtubeUrl) {
+  for (const { number, startsAt, status, youtubeUrl } of stored) {
+    if (status !== "ended" || !youtubeUrl) {
       continue;
     }
     const id = videoId(youtubeUrl);
     if (!known.has(id)) {
       known.add(id);
-      added.push({ date: longDate(new Date(startsAt)), url: youtubeUrl });
+      added.push({
+        date: startsAt ? longDate(new Date(startsAt)) : null,
+        episode: number,
+        url: youtubeUrl,
+      });
     }
   }
 
-  return added.length === 0
-    ? byHand
-    : [...byHand, ...added].sort((a, b) => time(b.date) - time(a.date));
+  return [...byHand, ...added].sort((a, b) => b.episode - a.episode);
 }
 
 function videoId(url: string): string {
   return VIDEO_ID_RE.exec(url)?.[1] ?? url;
-}
-
-function time(date: string): number {
-  return Date.parse(`${date.replace(ORDINAL_RE, "$1")} UTC`);
 }
 
 function longDate(date: Date): string {

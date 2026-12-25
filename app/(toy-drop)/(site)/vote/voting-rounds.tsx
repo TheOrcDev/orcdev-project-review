@@ -95,7 +95,7 @@ export async function VotingRounds() {
   }
 
   const open = rounds.filter((round) => getRoundStatus(round) === "open");
-  const others = rounds.filter((round) => getRoundStatus(round) !== "open");
+  const others = rounds.filter((round) => !open.includes(round));
 
   return (
     <>

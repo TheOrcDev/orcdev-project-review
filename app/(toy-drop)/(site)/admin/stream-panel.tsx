@@ -252,6 +252,8 @@ function StreamForm({
             label="Start"
             name="startsAt"
             onChange={(event) => type({ startsAt: event.target.value })}
+            // What is typed while saving would be gone once it is saved.
+            readOnly={isPending}
             type="datetime-local"
             value={values.startsAt}
           />
@@ -266,6 +268,7 @@ function StreamForm({
               name={name}
               onChange={(event) => type({ [name]: event.target.value })}
               placeholder={placeholder}
+              readOnly={isPending}
               spellCheck={false}
               value={values[name]}
             />

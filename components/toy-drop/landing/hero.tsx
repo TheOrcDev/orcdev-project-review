@@ -170,7 +170,7 @@ function After({
   episode: Episode;
   next: Episode | null;
 }) {
-  const replayUrl = episode.youtubeUrl ?? episode.twitchUrl;
+  const replayUrl = episode.youtubeUrl ?? episode.twitchUrl ?? episode.xUrl;
 
   return (
     <Pitch
