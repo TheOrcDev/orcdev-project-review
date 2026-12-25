@@ -8,6 +8,8 @@ export interface Recording {
 
 const VIDEO_ID_RE = /(?:\/live\/|[?&]v=|youtu\.be\/)([\w-]+)/;
 const ORDINAL_RE = /^(\d+)\w+/;
+/** Late streams end after midnight in UTC, so the day is OrcDev's. */
+const HOME_TIME_ZONE = "Europe/Berlin";
 
 /** Where to watch an episode, best place first. */
 export function streamLinks(
@@ -52,12 +54,10 @@ function time(date: string): number {
 }
 
 function longDate(date: Date): string {
-  const day = date.getUTCDate();
-  const month = date.toLocaleString("en-US", {
-    month: "long",
-    timeZone: "UTC",
-  });
-  return `${day}${ordinal(day)} ${month} ${date.getUTCFullYear()}`;
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    date.toLocaleString("en-US", { ...options, timeZone: HOME_TIME_ZONE });
+  const day = Number(part({ day: "numeric" }));
+  return `${day}${ordinal(day)} ${part({ month: "long" })} ${part({ year: "numeric" })}`;
 }
 
 function ordinal(day: number): string {

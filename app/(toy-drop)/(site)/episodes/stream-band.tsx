@@ -32,11 +32,9 @@ export async function StreamBand() {
       <p className="font-bold">
         <StreamTime iso={state.next.startsAt} />
       </p>
-      <TextLink
-        className={linkClass}
-        href={streamLinks(state.next).at(0)?.url ?? CHANNEL}
-      >
-        Remind me on {streamLinks(state.next).at(0)?.name ?? "YouTube"}
+      {/* Like the front page: the other links stay private until it is live. */}
+      <TextLink className={linkClass} href={state.next.youtubeUrl ?? CHANNEL}>
+        {state.next.youtubeUrl ? "Remind me" : "Subscribe"} on YouTube
       </TextLink>
     </Section>
   ) : null;
